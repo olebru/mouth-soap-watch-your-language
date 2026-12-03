@@ -1,4 +1,4 @@
-version: 1
+version: 2
 
 surfaces:
   prose: Markdown, specs, READMEs, ADRs, PR descriptions
@@ -8,214 +8,503 @@ surfaces:
   people-text: UI strings, CLI output, error bodies, release notes
   log-text: log lines and exception messages
 
+checks:
+  list: counted. The finding quotes the list entry that the text matches. Two runs on the same text report the same finding.
+  measure: counted. The finding states the measured value and the limit, measured with the counting rules below.
+  proposal: not counted, and it does not block a commit. The report lists it under Proposals with a list entry or a glossary entry that a person can add. After a person adds the entry, the matching text is a list finding.
+
+counting:
+  sentence: A sentence ends at a period, a question mark or an exclamation mark that is followed by a space or a line end, and at the end of a list item, a table cell or a line in a commit message.
+  word: A word is a run of characters between spaces. A code span, a URL, a file path and a number with its unit each count as one word.
+  excluded: Headings, code blocks, YAML and JSON values that are not prose, and quoted text from another source are not measured.
+
+lists:
+  person-verbs-with-component-object:
+    - ask
+    - asks
+    - tell
+    - tells
+    - let
+    - lets
+    - want
+    - wants
+    - convince
+    - persuade
+    - remind
+    - teach
+  manner-adverbs:
+    - quietly
+    - silently
+    - politely
+    - gracefully
+    - cleanly
+    - happily
+    - naively
+    - stubbornly
+    - blindly
+    - magically
+    - automagically
+    - smartly
+    - cleverly
+    - kindly
+    - nicely
+    - patiently
+    - eagerly
+    - lazily
+  effect-words:
+    - handles
+    - handled
+    - handling
+    - manages
+    - managed
+    - processes
+    - processed
+    - supports
+    - deals with
+    - takes care of
+    - works
+    - properly
+    - correctly
+    - as expected
+    - is safe
+    - just works
+    - out of the box
+    - seamlessly
+  passive-without-location:
+    - is recorded
+    - are recorded
+    - is updated
+    - are updated
+    - is stored
+    - are stored
+    - is tracked
+    - are tracked
+    - is kept
+    - are kept
+    - is saved
+    - are saved
+    - is logged
+    - are logged
+    - is persisted
+    - are persisted
+    - is handled
+    - are handled
+  difference-words:
+    - no longer
+    - anymore
+    - as before
+    - previously
+    - used to
+    - than before
+  phrasal-verbs:
+    - set up: configure, create
+    - look up: read, find
+    - find out: determine
+    - carry out: run, do
+    - turn on: enable
+    - turn off: disable
+    - fill in: enter
+    - go through: read, run
+    - roll out: deploy, release
+    - kick off: start
+    - spin up: start, create
+    - tear down: delete, stop
+    - check out: read; git checkout is a command name
+    - figure out: determine
+    - pick up: read, receive
+    - hand off: pass, send
+    - back up: copy; backup as a noun is allowed
+    - shut down: stop
+    - clean up: delete, remove
+    - wire up: connect, register
+  vague-quantifiers:
+    - some
+    - several
+    - a few
+    - many
+    - various
+    - a number of
+    - most
+    - numerous
+    - a lot of
+    - lots of
+    - a bunch of
+    - plenty of
+    - a couple of
+  fillers-and-hedges:
+    - just
+    - simply
+    - basically
+    - actually
+    - really
+    - very
+    - quite
+    - obviously
+    - of course
+    - clearly
+    - should work
+    - probably
+    - hopefully
+    - essentially
+    - literally
+    - pretty much
+    - kind of
+    - sort of
+    - somewhat
+    - fairly
+  idioms-and-metaphors:
+    - lands
+    - landed
+    - landing
+    - rides with
+    - rides along
+    - ships with
+    - under the hood
+    - on the fly
+    - follow-up
+    - follow up
+    - kick the tires
+    - low-hanging fruit
+    - heavy lifting
+    - first-class citizen
+    - plumbing
+    - glue code
+    - happy little
+    - sweet spot
+    - out of the box
+    - moving parts
+    - at the end of the day
+    - boils down to
+    - in the weeds
+    - bells and whistles
+    - silver bullet
+    - source of truth
+    - single source of truth
+    - wires through
+    - bubbles up
+    - leaks through
+  generic-failure-texts:
+    - something went wrong
+    - an error occurred
+    - an error has occurred
+    - unknown error
+    - oops
+    - unexpected error
+    - request failed
+    - operation failed
+    - failed
+    - error
+  unlisted-abbreviations:
+    - mgr
+    - svc
+    - cfg
+    - conf
+    - ctx
+    - tmp
+    - info
+    - util
+    - utils
+    - helper
+    - misc
+    - impl
+    - obj
+    - val
+    - num
+    - str
+    - btn
+    - msg
+    - err
+    - res
+    - req
+  role-suffixes:
+    - Manager
+    - Helper
+    - Util
+    - Utils
+    - Processor
+    - Stuff
+    - Thing
+    - Data
+    - Info
+    - Misc
+  vague-test-outcomes:
+    - ShouldWork
+    - Works
+    - ShouldSucceed
+    - Succeeds
+    - ShouldPass
+    - IsCorrect
+    - Correctly
+    - Properly
+    - ShouldBeFine
+    - IsOk
+    - HandlesErrors
+    - HandlesError
+    - ShouldHandle
+    - AsExpected
+    - IsValid
+  boolean-prefixes:
+    - Is
+    - Has
+    - Can
+    - is
+    - has
+    - can
+
 rules:
   - id: T1
     name: one concept, one word
+    check: list
+    list: the rejected words of the glossary term for the context of the text
     surfaces: [prose, commit, identifier, test-name, people-text, log-text]
-    reject: a word for a concept that has a different term in the glossary for this context
+    reject: a word that the glossary lists under rejected for a term in this context, as a word or as an identifier token
     require: the glossary term
     example: { reject: "The shopper opens the basket.", accept: "The customer opens the cart." }
 
   - id: T2
     name: one word, one concept
+    check: proposal
     surfaces: [prose, commit, identifier, test-name, people-text, log-text]
-    reject: one word used for two concepts in the same context, also across two sentences or two files of one change
-    require: a separate glossary term for each concept
+    reject: one word used for two concepts in the same context
+    require: a glossary entry for each concept, proposed for a person to approve
     example: { reject: "An open order contains open lines.", accept: "A draft order contains unshipped lines." }
 
   - id: T3
     name: retired term
+    check: list
+    list: the retired words of the glossary
     surfaces: [prose, commit, identifier, test-name, people-text, log-text]
-    reject: a word that the glossary lists as retired
+    reject: a word that the glossary lists as retired, as a word or as an identifier token
     require: the replacement that the glossary lists
 
   - id: T4
     name: unknown domain word
+    check: proposal
     surfaces: [prose, commit, identifier, test-name, people-text, log-text]
-    reject: a domain noun or verb that the glossary does not contain, and that is not general English
-    require: a proposed glossary entry with a definition, or an existing glossary term
+    reject: a domain noun or verb that the glossary does not contain
+    require: a proposed glossary entry, or an existing glossary term
 
   - id: T5
     name: upstream term
+    check: proposal
     surfaces: [prose, commit, identifier, test-name, people-text, log-text]
-    reject: a local synonym for a term of an upstream platform or protocol (OAuth, HTTP, the cloud provider, the identity provider)
-    require: the upstream term
-    example: { reject: "The app gets the access rights it asked for.", accept: "The app receives the scopes in its consent grant." }
+    reject: a local synonym for a term of an upstream platform or protocol that the glossary does not list yet
+    require: a proposed rejected word on the glossary entry of the upstream term. A synonym that the glossary already rejects is a T1 finding
 
   - id: T6
     name: translation at a context boundary
+    check: list
+    list: the translations of the glossary terms
     surfaces: [prose, identifier, people-text]
-    reject: a term from one context used in another context without the translation that the glossary lists
-    require: the term of the context that the text is in
+    reject: a glossary term used in a context for which the glossary lists a translation
+    require: the translation that the glossary lists for this context
 
   - id: C1
     name: a component is not a person
+    check: list
+    list: verbs.rejected, and lists.person-verbs-with-component-object
     surfaces: [prose, commit, identifier, test-name, people-text, log-text]
-    reject: a sentence or name whose subject is code, a service, a table, a policy, a token or a request, and whose verb is an action or state of a person
-    require: a mechanical verb from verbs.component
-    example: { reject: "The gateway refuses the token.", accept: "The gateway returns 401 for the token." }
+    reject: a verb from verbs.rejected whose subject is code, a service, a table, a policy, a token, a request, a browser or a client; or a verb from person-verbs-with-component-object whose object is such a component, followed by "to"
+    require: the replacement that verbs.rejected lists, or the mechanism (the header, the status, the call)
+    example: { reject: "Ask browsers to revalidate every file", accept: "Send Cache-Control: no-cache for every file" }
 
   - id: C2
-    name: manner adverb on a component
+    name: manner adverb
+    check: list
+    list: lists.manner-adverbs
     surfaces: [prose, commit, people-text, log-text]
-    reject: an adverb of manner or attitude on a component (quietly, politely, gracefully, cleanly, happily, naively, stubbornly)
+    reject: a word from manner-adverbs
     require: no adverb, or the mechanism that the adverb hides
     example: { reject: "The job quietly skips the row.", accept: "The job skips the row and writes no log line." }
 
   - id: M1
     name: exact mechanism
+    check: list
+    list: lists.effect-words
     surfaces: [prose, commit, test-name, people-text, log-text]
-    reject: an effect without its mechanism (handles, manages, processes, supports, deals with, takes care of, works, properly, correctly, as expected, is safe)
+    reject: a word from effect-words
     require: the status returned, the row or column written, the call made, the exception thrown or the log line written
-    example: { reject: "The endpoint handles a missing user.", accept: "The endpoint returns 404 with the body \"user not found\" for a missing user." }
+    example: { reject: "The endpoint handles a missing user.", accept: "The endpoint returns 404 for a missing user." }
 
   - id: M2
     name: passive without a location
+    check: list
+    list: lists.passive-without-location
     surfaces: [prose, commit, test-name, log-text]
-    reject: a passive verb that states no place or actor (is recorded, is updated, is stored, is tracked, is kept)
+    reject: a phrase from passive-without-location that is followed by a period, a comma or the end of the text
     require: the table, column, file, field or service that the value is written to
     example: { reject: "The change is recorded.", accept: "The handler writes the change to the audit_events table." }
 
   - id: M3
     name: state, not difference
+    check: list
+    list: lists.difference-words
     surfaces: [prose, people-text, log-text]
-    reject: a text that states a difference from an earlier version (no longer, now, still, as before, new, old) where the reader does not see the earlier version
+    reject: a phrase from difference-words
     require: the current behavior as a state
     note: a commit message describes a difference, so M3 does not apply to the commit surface
 
   - id: S1
     name: sentence length
+    check: measure
     surfaces: [prose, commit, people-text]
-    reject: an instruction sentence with more than 20 words, or a description sentence with more than 25 words
+    reject: a sentence with more than 25 words, or a numbered list item with more than 20 words, counted with the counting rules
     require: two or more sentences
 
   - id: S2
     name: one instruction per sentence
+    check: proposal
     surfaces: [prose, people-text]
     reject: two or more instructions in one sentence
     require: one sentence for each instruction, or a numbered list
 
   - id: S3
     name: active voice
+    check: proposal
     surfaces: [prose, commit, people-text]
     reject: a passive verb when the actor is known
     require: the actor as the subject
 
   - id: S4
     name: simple tenses
+    check: proposal
     surfaces: [prose, commit, people-text, log-text]
-    reject: progressive and perfect forms (is returning, has been written, will have run) and a future tense for a behavior that the code has now
+    reject: progressive and perfect forms, and a future tense for a behavior that the code has now
     require: the simple present for what the code does, and the simple past only for a past event
 
   - id: S5
     name: no phrasal verbs
+    check: list
+    list: lists.phrasal-verbs
     surfaces: [prose, commit, people-text, log-text]
-    reject: a verb with a particle that changes its meaning (set up, look up, find out, carry out, turn on, turn off, fill in, go through, roll out, kick off)
-    require: one verb (configure, read, determine, do, enable, disable, enter, read, deploy, start)
-    note: a command name or a technical term with a particle is allowed when the glossary or the tool defines it (git checkout, sign in)
+    reject: a phrase from phrasal-verbs, in any tense
+    require: the replacement that the list gives
 
   - id: S6
     name: no -ing nouns
+    check: proposal
     surfaces: [prose, commit, people-text]
-    reject: an -ing form used as a noun (the processing of the file, during the loading)
-    require: a verb clause (when the job reads the file)
-    note: an -ing word that is a glossary term or an established technical term is allowed (logging, caching, lazy loading)
+    reject: an -ing form used as a noun
+    require: a verb clause
 
   - id: S7
     name: no telegraphic style
+    check: proposal
     surfaces: [prose, people-text]
-    reject: a sentence without articles or without a verb (Returns user. Fails if missing.)
+    reject: a sentence without articles or without a verb
     require: a complete sentence with its articles
 
   - id: S8
     name: specific quantities
+    check: list
+    list: lists.vague-quantifiers
     surfaces: [prose, commit, people-text, log-text]
-    reject: a vague quantifier where a number is known (some, several, a few, many, various, a number of, most)
+    reject: a phrase from vague-quantifiers
     require: the number, or the rule that selects the items
 
   - id: S9
     name: no filler and no hedge
+    check: list
+    list: lists.fillers-and-hedges
     surfaces: [prose, commit, people-text, log-text]
-    reject: filler and hedge words (just, simply, basically, actually, really, very, quite, obviously, of course, should work, probably)
+    reject: a word from fillers-and-hedges
     require: the sentence without the word, or the fact that the hedge hides
 
   - id: S10
     name: no idiom and no metaphor
+    check: list
+    list: lists.idioms-and-metaphors
     surfaces: [prose, commit, people-text, log-text]
-    reject: an idiom or a metaphor (lands, rides with, ships, under the hood, out of the box, on the fly, follow-up, kick the tires, low-hanging fruit)
-    require: the literal statement (is merged to main, is in the same PR, is released, internally, with no configuration, at run time, a separate PR)
+    reject: a phrase from idioms-and-metaphors
+    require: the literal statement (is merged to main, is in the same PR, internally, at run time, a separate PR)
 
   - id: S11
-    name: one topic per paragraph
+    name: paragraph length
+    check: measure
     surfaces: [prose]
-    reject: a paragraph with two topics, or with more than 6 sentences
+    reject: a paragraph with more than 6 sentences, counted with the counting rules
     require: one paragraph for each topic
 
   - id: N1
     name: name and body agree
+    check: proposal
     surfaces: [identifier]
-    reject: a method whose name verb does not match its body (a get or read method that writes, a find method that throws when the item is absent and a get method that returns null, a set method that returns a value, a validate method that changes state)
+    reject: a method whose name verb does not match its body
     require: a name verb that states what the body does
 
   - id: N2
     name: boolean names
+    check: measure
+    list: lists.boolean-prefixes
     surfaces: [identifier]
-    reject: a boolean that does not start with Is, Has or Can (or is, has, can), or a method with such a prefix that does not return a boolean
+    reject: a boolean field, property, variable or method whose name does not start with a word from boolean-prefixes, or a name with such a prefix whose type is not boolean
     require: the prefix that matches the type
 
   - id: N3
     name: number agreement
+    check: proposal
     surfaces: [identifier]
     reject: a singular name for a collection, or a plural name for one item
     require: a name whose number matches the value
 
   - id: N4
     name: no unlisted abbreviation
+    check: list
+    list: lists.unlisted-abbreviations, minus the abbreviations of the glossary
     surfaces: [identifier, prose, people-text]
-    reject: an abbreviation that the glossary does not list (mgr, svc, cfg, ctx, tmp, info, util, helper)
-    require: the full word, or a glossary entry for the abbreviation
+    reject: a word or identifier token from unlisted-abbreviations that the glossary does not list under abbreviations
+    require: the full word
 
   - id: N5
     name: test name states the asserted outcome
+    check: list
+    list: lists.vague-test-outcomes
     surfaces: [test-name]
-    reject: a test name that does not state its subject and the outcome that it asserts (ShouldWork, HandlesErrors, IsCorrect, ShouldBeFine)
+    reject: a test name that contains a token sequence from vague-test-outcomes
     require: the subject and the asserted value, status, row or exception
     example: { reject: "CreateUser_ShouldWork", accept: "CreateUser_WithExistingEmail_Returns409" }
 
   - id: N6
     name: name states the value
+    check: list
+    list: lists.role-suffixes
     surfaces: [identifier]
-    reject: a name that states a role or an intention instead of what the value is (Manager, Handler, Processor, Helper, Data, Info, Stuff, Thing used alone or as a suffix with no domain term)
-    require: a name made of glossary terms and a verb from verbs.component
+    reject: a type or variable name that the change adds and that ends with a word from role-suffixes
+    require: a name made of glossary terms
 
   - id: P1
     name: a failure text is complete
+    check: list
+    list: lists.generic-failure-texts
     surfaces: [people-text]
-    reject: a failure text that does not state what failed, what did not change and what the reader does next
-    require: the three parts, in that order
+    reject: a failure text that consists of a phrase from generic-failure-texts, with or without its punctuation
+    require: what failed, what did not change, and what the reader does next
     example: { reject: "Something went wrong.", accept: "The upload failed. No file was saved. Select the file again and select Upload." }
 
   - id: P2
     name: no internals in text for people
+    check: proposal
     surfaces: [people-text]
     reject: an internal ID, a file path, a class name, a stack trace or a table name in text for people
     require: the name of the thing as the reader sees it in the UI
 
   - id: P3
     name: one state, one wording
+    check: proposal
     surfaces: [people-text, log-text]
     reject: two wordings for the same state in one product
-    require: the wording that the glossary lists for the state
+    require: a glossary entry with kind state for the wording
 
   - id: K1
     name: contract names
+    check: measure
     surfaces: [identifier]
-    reject: a rename of a route, a JSON field, a table, a column, an event name or a public API member that a published release contains, without a migration path
+    reject: a rename of a route, a JSON field, a table, a column, an event name or a public API member that a published release contains, without a migration path, measured with git tag and git log -S
     require: the migration path and a release note in the same change
-    note: a name that no published release contains is not a contract, and the rename needs nothing more
 
   - id: V1
     name: the voice of a finding
+    check: list
     surfaces: [finding]
     reject: maybe, consider, perhaps, might, could, minor, nit, slightly, mostly, a bit, close enough, in this context, arguably
     require: a finding states the violation, the rule ID, the quoted text and the replacement

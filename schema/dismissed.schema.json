@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/olebru/mouth-soap-watch-your-language/schema/dismissed.schema.json",
+  "title": "mouth-soap dismissed findings",
+  "type": "object",
+  "required": ["version", "dismissed"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "dismissed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "rule", "text", "reason", "by", "date"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string" },
+          "rule": { "type": "string", "pattern": "^[A-Z][0-9]+$" },
+          "text": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 },
+          "by": { "type": "string", "minLength": 1 },
+          "date": { "type": "string", "format": "date" }
+        }
+      }
+    }
+  }
+}

@@ -6,7 +6,17 @@ set of writing rules and makes every wording fix, and hooks that block a commit,
 request until the review reports zero findings.
 
 There are no severity levels and no exceptions that the agent grants. An exception exists only as
-an entry in the glossary, which a person approves.
+an entry that a person writes: an allowed phrase or a translation in the glossary, or a dismissal in
+`.mouth-soap/dismissed.yaml` (format: `schema/dismissed.schema.json`).
+
+## Counted findings and proposals
+
+A commit is blocked only by counted findings, and two reviews of the same text count the same
+findings. A counted finding is a match against a list entry (`check: list` in `rules/writing.yaml`,
+plus the `lists`, rejected words, retired words and translations of the glossary) or a measured
+value over a limit (`check: measure`). Every other violation is a proposal: the report lists it
+with the entry to add to `.mouth-soap/glossary.yaml`, and it does not block. When a person adds
+the entry, every later review counts it. The lists only grow, and only through a person.
 
 ## Contents
 

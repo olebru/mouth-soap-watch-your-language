@@ -19,7 +19,8 @@ description: >
 3. Resolve `GLOSSARY`: the absolute path of `.mouth-soap/glossary.yaml` in the root of the current
    git repository, or `none`.
 4. Delegate to the `mouth-soap-watch-your-language:the-linguist` agent with four labeled lines:
-   `MODE: fix`, `RULES`, `GLOSSARY` and `SCOPE`.
+   `MODE: fix`, `RULES`, `GLOSSARY` and `SCOPE`. Add `FIX_PROPOSALS: yes` only when the user asks
+   to fix the proposals too.
 5. Your final reply is the fix report of the agent, copied character for character, with no
    sentence before or after it.
 6. Do not reword any text yourself, also not a finding that the agent left unfixed. Do not stage,

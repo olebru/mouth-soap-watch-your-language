@@ -71,6 +71,25 @@
       "type": "object",
       "additionalProperties": { "type": "string" }
     },
+    "lists": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "person-verbs-with-component-object": { "type": "array", "items": { "type": "string" } },
+        "manner-adverbs": { "type": "array", "items": { "type": "string" } },
+        "effect-words": { "type": "array", "items": { "type": "string" } },
+        "passive-without-location": { "type": "array", "items": { "type": "string" } },
+        "difference-words": { "type": "array", "items": { "type": "string" } },
+        "phrasal-verbs": { "type": "array", "items": { "type": "string" } },
+        "vague-quantifiers": { "type": "array", "items": { "type": "string" } },
+        "fillers-and-hedges": { "type": "array", "items": { "type": "string" } },
+        "idioms-and-metaphors": { "type": "array", "items": { "type": "string" } },
+        "generic-failure-texts": { "type": "array", "items": { "type": "string" } },
+        "unlisted-abbreviations": { "type": "array", "items": { "type": "string" } },
+        "role-suffixes": { "type": "array", "items": { "type": "string" } },
+        "vague-test-outcomes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
     "verbs": {
       "type": "object",
       "additionalProperties": false,
