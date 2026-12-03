@@ -3,8 +3,8 @@ import { extname, basename } from 'node:path';
 export const PROSE_EXTENSIONS = new Set(['.md', '.mdx', '.markdown', '.txt', '.rst']);
 const MARKUP_EXTENSIONS = new Set(['.html', '.htm', '.razor', '.cshtml', '.vue', '.svelte', '.xml', '.resx', '.xaml']);
 const HASH_COMMENT_EXTENSIONS = new Set(['.py', '.rb', '.sh', '.bash', '.zsh', '.yml', '.yaml', '.toml', '.ps1', '.r', '.pl', '.ini', '.cfg', '.conf']);
-const EXCLUDED_PATH = /(^|\/)(node_modules|vendor|dist|build|bin|obj|\.git|\.mouth-soap|wwwroot\/lib)\//;
-const EXCLUDED_FILE = /(\.lock|-lock\.json|-lock\.yaml|\.min\.[a-z]+|\.map|\.snap|\.svg|\.png|\.jpg|\.jpeg|\.gif|\.ico|\.pdf|\.woff2?|\.ttf|\.Designer\.cs|ModelSnapshot\.cs|\.g\.cs|\.generated\.[a-z]+)$/i;
+const EXCLUDED_PATH = /(^|\/)(node_modules|vendor|dist|build|bin|obj|\.git|\.mouth-soap|wwwroot\/lib|[Mm]igrations)\//;
+const EXCLUDED_FILE = /(\.lock|-lock\.json|-lock\.yaml|\.min\.[a-z]+|\.map|\.snap|\.svg|\.png|\.jpg|\.jpeg|\.gif|\.ico|\.pdf|\.woff2?|\.ttf|\.Designer\.cs|ModelSnapshot\.cs|\.g\.cs|\.generated\.[a-z]+|\.css|\.scss|\.sass|\.less)$/i;
 const TEST_FILE = /(^|\/)(tests?|specs?|__tests__)\/|[._-](test|spec)s?\.[a-z]+$|Tests?\.cs$/i;
 const IDENTIFIER = /[A-Za-z_][A-Za-z0-9_]*/g;
 const IDENTIFIER_REFERENCE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
@@ -60,9 +60,19 @@ function proseUnits(lines, wanted) {
   return units;
 }
 
-function readQuoted(line, start, quote) {
+function readQuoted(line, start, quote, interpolated) {
   let index = start + 1;
-  while (index < line.length && line[index] !== quote) index += line[index] === '\\' ? 2 : 1;
+  let depth = 0;
+  while (index < line.length && !(line[index] === quote && depth === 0)) {
+    const character = line[index];
+    if (character === '\\') {
+      index += 2;
+      continue;
+    }
+    if (interpolated && character === '{') depth += 1;
+    if (interpolated && character === '}' && depth > 0) depth -= 1;
+    index += 1;
+  }
   return { text: line.slice(start + 1, index), end: index + 1 };
 }
 
@@ -108,10 +118,12 @@ function lexCodeLine(line, state, style) {
     }
     const character = line[index];
     if (character === '"' || character === "'" || character === '`') {
-      const quoted = readQuoted(line, index, character);
-      const split = splitInterpolation(quoted.text, isInterpolated(line, index, character));
-      strings.push(split.text);
-      code += ` ${split.expressions} `;
+      const interpolated = isInterpolated(line, index, character);
+      const quoted = readQuoted(line, index, character, interpolated);
+      const split = splitInterpolation(quoted.text, interpolated);
+      const nested = lexCodeLine(split.expressions, { inBlockComment: false }, style);
+      strings.push(split.text, ...nested.strings);
+      code += ` ${nested.code} `;
       index = quoted.end;
       continue;
     }

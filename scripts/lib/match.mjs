@@ -98,8 +98,11 @@ function isPassiveParticiple(tokens, index) {
   return BE_FORMS.has(tokens[index - 1]?.word ?? '') && !word.endsWith('ing');
 }
 
+const DETERMINERS = new Set(['the', 'a', 'an', 'this', 'that', 'these', 'those', 'each', 'every', 'any', 'no', 'some', 'all', 'both']);
+
 export function isVerbUse(tokens, index) {
   const previous = tokens[index - 1]?.word ?? '';
+  if (DETERMINERS.has(previous)) return false;
   const isPossessive = POSSESSIVES.has(previous) || previous.endsWith("'s") || previous.endsWith('’s');
   const isIngNoun = tokens[index].word.endsWith('ing') && !BE_FORMS.has(previous);
   return previous !== 'to' && !isPossessive && !isPassiveParticiple(tokens, index) && !isIngNoun;

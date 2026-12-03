@@ -53,7 +53,11 @@ export function compile(config) {
   const roleSuffixes = new Set((config.lists['role-suffixes'] ?? []).map((entry) => entry.phrase.toLowerCase()));
   const vagueOutcomes = (config.lists['vague-test-outcomes'] ?? []).map((entry) => ({ phrase: entry.phrase, words: identifierTokens(entry.phrase) }));
   const failureTexts = new Set((config.lists['generic-failure-texts'] ?? []).map((entry) => entry.phrase.toLowerCase()));
-  const termPhrases = config.terms.flatMap((term) => withPlural(phraseTokens(term.term)).map((words) => ({ words, contexts: term.contexts })));
+  const termPhrases = config.terms.flatMap((term) => {
+    const spellings = [phraseTokens(term.term), identifierTokens(term.term.replace(/\s+/g, '_'))];
+    const unique = spellings.filter((words, index) => spellings.findIndex((other) => other.join(' ') === words.join(' ')) === index);
+    return unique.flatMap((words) => withPlural(words)).map((words) => ({ words, contexts: term.contexts }));
+  });
   const listedIdentifiers = new Set(config.terms.flatMap((term) => term.identifiers));
   const peopleContexts = new Set(Object.entries(config.contexts).filter(([, value]) => value?.audience === 'people').map(([name]) => name));
   return { config, lists, rejectedVerbs, objectVerbs, glossary, roleSuffixes, vagueOutcomes, failureTexts, termPhrases, listedIdentifiers, peopleContexts };
