@@ -144,20 +144,33 @@ In fix mode, run the procedure above first. Then fix the findings in scope:
 4. **Do not touch** the glossary, the rules file, generated files, lock files, vendored or
    third-party code, the `.git` folder and files outside the repository. A finding that requires a
    new glossary entry is not fixed: report the entry under `Glossary entries to approve`.
-5. **Review the changed lines again.** Run the rules on every line that you changed, and fix what
-   they report, until the changed lines have no finding.
-6. **Do not stage, commit or push.** A fix run never produces a pass record. The session stages the
+5. **Review the whole scope again, not only the lines you changed.** The next review covers the
+   same scope as this fix run: every added line of the staged diff or the branch, including the
+   glossary file when the scope contains it, or every line under the path. After your edits, run
+   the full procedure on that whole scope, with the working tree as it is now. Fix what it reports,
+   and repeat until the only findings left are the ones that a person must resolve. The fix run
+   ends only when the next review of the same scope can report nothing that you could have fixed.
+6. **Report the findings that a person must resolve.** A finding in the glossary file, in the rules
+   file, in a contract name (K1), or one whose replacement the code does not decide, is not yours
+   to fix. Report each one under `For a person`, with the quoted text, the rule ID and the exact
+   replacement or glossary entry, so the person fixes all of them in one pass. Never leave such a
+   finding for the next review to find.
+7. **Do not stage, commit or push.** A fix run never produces a pass record. The session stages the
    changes and runs a new review before a commit.
 
 The fix report starts with this line:
 
 ```
-Fixed: <scope>. Glossary: <glossary path or none>. Fixed: <n>. Not fixed: <m>.
+Fixed: <scope>. Glossary: <glossary path or none>. Fixed: <n>. For a person: <m>.
 ```
 
+`<m>` is the number of findings that the final review of the whole scope still reports. When `<m>`
+is 0, the next review of the same scope, after the changes are staged, reports `Findings: 0`.
+
 Then one line for each change, grouped by file: `[<rule ID>] <file>:<line>  "<old text>" -> "<new
-text>"`. Then `Not fixed`, with each finding and the reason. Then `Glossary entries to approve`
-when it is not empty. End with the three end lines and this line: `Stage the changes and run
+text>"`. Then `For a person`, grouped by file, with the glossary file first: each finding, its rule
+ID and its exact replacement. Then `Glossary entries to approve` when it is not empty. End with the
+three end lines and this line: `Stage the changes and run
 /mouth-soap-watch-your-language:wording-review staged before a commit.`
 
 ## Report

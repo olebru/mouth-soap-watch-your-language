@@ -1,7 +1,7 @@
 {
   "name": "mouth-soap-watch-your-language",
   "displayName": "Mouth soap: watch your language",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A technical linguist agent that reviews code and text against a repository glossary and a set of writing rules inspired by ASD-STE100, makes the wording fixes, and blocks a commit until its review reports zero findings.",
   "author": { "name": "Ole Idar Bruvik", "url": "https://github.com/olebru" },
   "repository": "https://github.com/olebru/mouth-soap-watch-your-language",
