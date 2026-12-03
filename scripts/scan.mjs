@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -74,8 +74,24 @@ function branchScope(root, baseRef, withContent) {
   };
 }
 
+const WALK_SKIPPED = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', 'bin', 'obj']);
+
+function walkFiles(root, relativePath) {
+  const absolute = join(root, relativePath);
+  if (statSync(absolute).isFile()) return [relativePath];
+  return readdirSync(absolute)
+    .filter((name) => !WALK_SKIPPED.has(name))
+    .flatMap((name) => walkFiles(root, relativePath === '.' ? name : join(relativePath, name)));
+}
+
+function listPathFiles(root, path) {
+  const listed = tryGit(root, ['ls-files', '-z', '--', path]);
+  if (listed.state === 'present') return listed.value.split('\u0000').filter((file) => file.length > 0);
+  return walkFiles(root, path);
+}
+
 function pathScope(root, path) {
-  const files = git(root, ['ls-files', '-z', '--', path]).split('\u0000').filter((file) => file.length > 0);
+  const files = listPathFiles(root, path);
   return { label: `path ${path}`, base: null, files: files.map((file) => ({ file, addedLines: null, read: () => readFileSync(join(root, file), 'utf8') })), commits: [] };
 }
 

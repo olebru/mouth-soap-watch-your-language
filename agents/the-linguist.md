@@ -68,6 +68,7 @@ one.
 - `RULES`: the absolute path of `rules/writing.yaml`. Read it in full before anything else.
 - `SCAN`: the absolute path of `scripts/scan.mjs`.
 - `GLOSSARY`: the absolute path of `.mouth-soap/glossary.yaml`, or `none`.
+- `SCAN_OUTPUT`: in review mode, the scanner's output for the scope, from the skill.
 - `SCOPE`: one of these, and the scanner option for it:
 
 | Scope | Scanner option | Text |
@@ -85,8 +86,13 @@ Run the scanner from the repository root: `node <SCAN> <option>`. Its first line
 
 ## Review procedure
 
-1. Run the scanner on the scope. Copy its output: the first line, then each finding line.
-2. Read the glossary in full, and `.mouth-soap/dismissed.yaml` when it exists.
+1. When the skill passes `SCAN_OUTPUT`, that is the scanner's output for the scope: copy it.
+   Otherwise run the scanner on the scope and copy its output: the first line, then each finding
+   line. When you can run neither, report that the scanner did not run, report no counted finding,
+   and state the command for the user to run.
+2. Read the glossary in full, and `.mouth-soap/dismissed.yaml` when it exists. When `GLOSSARY` is
+   `none`, make no term proposals (T2, T4, T5, P3), and write the line `No glossary: no term
+   proposals.` after the scanner's first line.
 3. Read the text of the scope yourself and collect the proposals:
    - the rules with `check: proposal` in the rules file: one word for two concepts (T2), an unknown
      domain word (T4), an upstream synonym (T5), passive voice (S3), tenses (S4), `-ing` nouns
