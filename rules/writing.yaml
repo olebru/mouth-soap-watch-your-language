@@ -590,3 +590,5 @@ verbs:
     - lock is held
     - locks are held
     - held lock
+    - at most
+    - at least

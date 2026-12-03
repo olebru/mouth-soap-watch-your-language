@@ -7,12 +7,14 @@ const EXCLUDED_PATH = /(^|\/)(node_modules|vendor|dist|build|bin|obj|\.git|\.mou
 const EXCLUDED_FILE = /(\.lock|-lock\.json|-lock\.yaml|\.min\.[a-z]+|\.map|\.snap|\.svg|\.png|\.jpg|\.jpeg|\.gif|\.ico|\.pdf|\.woff2?|\.ttf|\.Designer\.cs|ModelSnapshot\.cs|\.g\.cs|\.generated\.[a-z]+)$/i;
 const TEST_FILE = /(^|\/)(tests?|specs?|__tests__)\/|[._-](test|spec)s?\.[a-z]+$|Tests?\.cs$/i;
 const IDENTIFIER = /[A-Za-z_][A-Za-z0-9_]*/g;
+const IDENTIFIER_REFERENCE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
 const FENCE = /^\s*(```|~~~)/;
 
 export function globToRegExp(glob) {
   const escaped = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&');
   const pattern = escaped.replace(/\*\*\/?/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\u0000/g, '.*');
-  return new RegExp(`^${pattern}$`);
+  const anyFolder = glob.includes('/') ? '' : '(?:.*/)?';
+  return new RegExp(`^${anyFolder}${pattern}$`);
 }
 
 export function isExcluded(file, ignoreGlobs, text) {
@@ -64,6 +66,28 @@ function readQuoted(line, start, quote) {
   return { text: line.slice(start + 1, index), end: index + 1 };
 }
 
+const INTERPOLATION_PATTERNS = [/\$\{([^}]*)\}/g, /\\\(([^)]*)\)/g];
+const BRACE_INTERPOLATION = /\{([^{}]*)\}/g;
+
+function isInterpolated(line, index, quote) {
+  const prefix = line.slice(Math.max(0, index - 2), index);
+  return quote === '`' || prefix.includes('$') || /(^|[^A-Za-z0-9_])f$/.test(prefix);
+}
+
+function splitInterpolation(text, interpolated) {
+  const expressions = [];
+  const patterns = interpolated ? [...INTERPOLATION_PATTERNS, BRACE_INTERPOLATION] : INTERPOLATION_PATTERNS;
+  const remaining = patterns.reduce(
+    (current, pattern) =>
+      current.replace(pattern, (_, expression) => {
+        expressions.push(expression);
+        return ' ';
+      }),
+    text,
+  );
+  return { text: remaining, expressions: expressions.join(' ') };
+}
+
 function startsComment(line, index, style) {
   if (style === 'hash') return line[index] === '#';
   return line.startsWith('//', index) || line.startsWith('/*', index);
@@ -85,8 +109,9 @@ function lexCodeLine(line, state, style) {
     const character = line[index];
     if (character === '"' || character === "'" || character === '`') {
       const quoted = readQuoted(line, index, character);
-      strings.push(quoted.text);
-      code += ' ';
+      const split = splitInterpolation(quoted.text, isInterpolated(line, index, character));
+      strings.push(split.text);
+      code += ` ${split.expressions} `;
       index = quoted.end;
       continue;
     }
@@ -110,16 +135,27 @@ function isMarkupLine(line) {
   return trimmed.startsWith('<') || trimmed.includes('</');
 }
 
+const TEXT_ATTRIBUTES = new Set(['title', 'alt', 'placeholder', 'aria-label', 'aria-description', 'label']);
+const ATTRIBUTE = /([@\w:.-]+)\s*=\s*"([^"]*)"/g;
+
 function markupParts(line) {
-  const strings = [...line.matchAll(/=\s*"([^"]*)"/g)].map((match) => match[1]);
-  const text = line.replace(/<[^>]*>/g, ' ').replace(/@\w+(\.\w+)*/g, ' ');
-  return { strings, text };
+  const strings = [];
+  const code = [];
+  for (const [, name, value] of line.matchAll(ATTRIBUTE)) {
+    if (name.startsWith('@') || value.startsWith('@')) code.push(value.replace(/^@/, ''));
+    else if (TEXT_ATTRIBUTES.has(name.toLowerCase())) strings.push(value);
+  }
+  const text = line.replace(/<[^>]*>/g, ' ').replace(/@\w+(\.\w+)*/g, (match) => {
+    code.push(match.slice(1));
+    return ' ';
+  });
+  return { strings, text, code: code.join(' ') };
 }
 
 function codeParts(line, state, kind) {
   if (kind === 'markup' && isMarkupLine(line)) {
     const parts = markupParts(line);
-    return { code: '', strings: parts.strings, comments: [], markupText: parts.text };
+    return { code: parts.code, strings: parts.strings, comments: [], markupText: parts.text };
   }
   return { ...lexCodeLine(line, state, kind === 'hash' ? 'hash' : 'c'), markupText: '' };
 }
@@ -127,10 +163,16 @@ function codeParts(line, state, kind) {
 function addCodeLine(result, parts, lineNumber, isTest) {
   const stringSurfaces = isTest ? ['people-text', 'log-text', 'test-name'] : ['people-text', 'log-text'];
   parts.comments.forEach((text) => result.units.push({ line: lineNumber, text, surfaces: ['prose'] }));
-  parts.strings.forEach((text) => result.units.push({ line: lineNumber, text, surfaces: stringSurfaces, isString: true }));
-  if (/[\p{L}]/u.test(parts.markupText)) result.units.push({ line: lineNumber, text: parts.markupText, surfaces: ['people-text'] });
+  parts.strings.forEach((text) => {
+    const isReference = IDENTIFIER_REFERENCE.test(text);
+    result.units.push({ line: lineNumber, text, surfaces: stringSurfaces, isString: true, isReference });
+    const firstName = text.split('.')[0];
+    if (isReference && firstName.length > 1) result.identifiers.push({ name: firstName, line: lineNumber });
+  });
+  if (/[\p{L}]/u.test(parts.markupText)) result.units.push({ line: lineNumber, text: parts.markupText, surfaces: ['people-text'], isWholeText: true });
   for (const match of parts.code.matchAll(IDENTIFIER)) {
-    if (match[0].length > 1) result.identifiers.push({ name: match[0], line: lineNumber });
+    const isMemberAccess = parts.code[match.index - 1] === '.';
+    if (match[0].length > 1 && !isMemberAccess) result.identifiers.push({ name: match[0], line: lineNumber });
   }
 }
 

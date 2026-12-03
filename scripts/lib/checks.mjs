@@ -53,7 +53,24 @@ export function compile(config) {
   const roleSuffixes = new Set((config.lists['role-suffixes'] ?? []).map((entry) => entry.phrase.toLowerCase()));
   const vagueOutcomes = (config.lists['vague-test-outcomes'] ?? []).map((entry) => ({ phrase: entry.phrase, words: identifierTokens(entry.phrase) }));
   const failureTexts = new Set((config.lists['generic-failure-texts'] ?? []).map((entry) => entry.phrase.toLowerCase()));
-  return { config, lists, rejectedVerbs, objectVerbs, glossary, roleSuffixes, vagueOutcomes, failureTexts };
+  const termPhrases = config.terms.flatMap((term) => withPlural(phraseTokens(term.term)).map((words) => ({ words, contexts: term.contexts })));
+  const listedIdentifiers = new Set(config.terms.flatMap((term) => term.identifiers));
+  const peopleContexts = new Set(Object.entries(config.contexts).filter(([, value]) => value?.audience === 'people').map(([name]) => name));
+  return { config, lists, rejectedVerbs, objectVerbs, glossary, roleSuffixes, vagueOutcomes, failureTexts, termPhrases, listedIdentifiers, peopleContexts };
+}
+
+const TERM_MASKED_RULES = new Set(['T1', 'T3']);
+
+function termPositions(compiled, tokens, fileContexts) {
+  const positions = new Set();
+  compiled.termPhrases
+    .filter((phrase) => inContext(phrase, fileContexts))
+    .forEach((phrase) => findSequence(tokens, phrase.words).forEach((index) => phrase.words.forEach((_, offset) => positions.add(index + offset))));
+  return positions;
+}
+
+function withTermMask(masked, termMask) {
+  return new Set([...masked, ...termMask]);
 }
 
 function applies(config, rule, surfaces) {
@@ -81,7 +98,10 @@ function sequenceFindings(unit, tokens, masked, entries, rule, extraCheck) {
 
 function glossaryFindings(compiled, unit, tokens, masked, fileContexts) {
   const entries = compiled.glossary.filter((entry) => inContext(entry, fileContexts) && applies(compiled.config, entry.rule, unit.surfaces));
-  return ['T1', 'T3', 'T6'].flatMap((rule) => sequenceFindings(unit, tokens, masked, entries.filter((entry) => entry.rule === rule), rule));
+  const termMasked = withTermMask(masked, termPositions(compiled, tokens, fileContexts));
+  return ['T1', 'T3', 'T6'].flatMap((rule) =>
+    sequenceFindings(unit, tokens, TERM_MASKED_RULES.has(rule) ? termMasked : masked, entries.filter((entry) => entry.rule === rule), rule),
+  );
 }
 
 function listFindings(compiled, unit, tokens, masked) {
@@ -112,12 +132,12 @@ function personFindings(compiled, unit, tokens, masked) {
 }
 
 function quotedTexts(unit) {
-  if (unit.isString) return [unit.text];
+  if (unit.isString || unit.isWholeText) return [unit.text.trim()];
   return [...unit.text.matchAll(QUOTED)].map((match) => match[1] ?? match[2]);
 }
 
 function failureTextFindings(compiled, unit) {
-  if (!applies(compiled.config, 'P1', [...unit.surfaces, 'people-text'])) return [];
+  if (unit.isReference || !applies(compiled.config, 'P1', [...unit.surfaces, 'people-text'])) return [];
   return quotedTexts(unit)
     .filter((text) => compiled.failureTexts.has(text.toLowerCase().replace(/[\s.!?]+$/, '').trim()))
     .map((text) => ({ rule: 'P1', line: unit.line, text, replacement: 'what failed, what did not change, and what the reader does next', source: 'list generic-failure-texts' }));
@@ -133,7 +153,7 @@ export function checkUnit(compiled, unit, fileContexts) {
     ...listFindings(compiled, unit, tokens, masked),
     ...personFindings(compiled, unit, tokens, masked),
     ...failureTextFindings(compiled, unit),
-    ...proseIdentifiers.flatMap((identifier) => checkIdentifier(compiled, identifier, fileContexts, false)),
+    ...proseIdentifiers.flatMap((identifier) => checkIdentifier(compiled, identifier, fileContexts, false)).map((item) => ({ ...item, isCodeIdentifier: true })),
   ];
 }
 
@@ -144,9 +164,12 @@ function identifierFinding(rule, identifier, details) {
 export function checkIdentifier(compiled, identifier, fileContexts, isTestName) {
   const tokens = identifierTokens(identifier.name).map((word) => ({ word }));
   const words = tokens.map((token) => token.word);
+  const termMask = termPositions(compiled, tokens, fileContexts);
+  const isListed = compiled.listedIdentifiers.has(identifier.name);
+  const appliesToIdentifier = (entry) => entry.rule !== 'T6' || entry.contexts.some((context) => !compiled.peopleContexts.has(context));
   const findings = compiled.glossary
-    .filter((entry) => inContext(entry, fileContexts) && compiled.config.ruleSurfaces[entry.rule]?.has('identifier'))
-    .filter((entry) => findSequence(tokens, entry.words).length > 0)
+    .filter((entry) => !isListed && inContext(entry, fileContexts) && compiled.config.ruleSurfaces[entry.rule]?.has('identifier') && appliesToIdentifier(entry))
+    .filter((entry) => findSequence(tokens, entry.words).some((index) => !TERM_MASKED_RULES.has(entry.rule) || !isMasked(termMask, index, entry.words.length)))
     .map((entry) => identifierFinding(entry.rule, identifier, { replacement: entry.replacement, source: entry.source }));
   const abbreviations = compiled.lists.find((spec) => spec.rule === 'N4').entries;
   abbreviations

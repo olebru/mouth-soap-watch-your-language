@@ -169,7 +169,7 @@ function scanFile(compiled, matchers, source, text) {
 
 function scanCommit(compiled, commit) {
   const fromUnits = commitUnits(commit.message).flatMap((unit) => checkUnit(compiled, unit, new Set()));
-  const measured = measureFindings(commit.label, commit.message, null, { lineEndsSentence: true });
+  const measured = measureFindings(commit.label, commit.message, null, { lineEndsSentence: true }).filter((item) => compiled.config.ruleSurfaces[item.rule]?.has('commit'));
   return [...fromUnits, ...measured].map((item) => ({ ...item, file: commit.label }));
 }
 

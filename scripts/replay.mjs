@@ -53,7 +53,7 @@ function csvField(value) {
 }
 
 function writeSheet(path, replays) {
-  const header = ['id', 'verdict', 'rule', 'commit', 'file', 'line', 'text', 'line text', 'replacement'];
+  const header = ['id', 'verdict', 'commit', 'rule', 'file', 'line', 'text', 'line text', 'replacement'];
   const rows = replays.flatMap((replay) =>
     replay.findings.map((item) => [replay.sha.slice(0, 12), item.rule, item.file, item.line, item.text.slice(0, SHEET_TEXT_LIMIT), item.lineText.trim().slice(0, SHEET_TEXT_LIMIT), item.replacement]),
   );

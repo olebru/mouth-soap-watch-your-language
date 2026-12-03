@@ -2,7 +2,7 @@ const WORD = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
 const IDENTIFIER_PART = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g;
 const SUBJECT_SKIP = new Set([
   'not', 'never', 'also', 'only', 'always', 'still', 'then', 'again', 'just', 'now', 'which', 'that', 'who',
-  'will', 'can', 'may', 'must', 'should', 'would', 'could', 'does', 'do', 'did', 'and', 'or',
+  'will', 'can', 'may', 'must', 'should', 'would', 'could', 'does', 'do', 'did',
   'automatically', 'immediately', 'first', 'often', 'sometimes', 'usually', 'is', 'are', 'was', 'were', 'be',
   'the', 'a', 'an', 'this', 'these', 'those', 'its', 'their', 'our', 'your', 'my', 'each', 'every', 'any', 'all',
 ]);
@@ -83,22 +83,32 @@ export function isMasked(masked, index, length) {
   return false;
 }
 
-const CLAUSE_BREAK = /[.,!?:;()[\]]/;
+const CLAUSE_BREAK = /[.,!?:;()[\]|]/;
+const COORDINATORS = new Set(['and', 'or', 'but', 'then']);
 const POSSESSIVES = new Set(['its', 'their', 'our', 'your', 'my', 'his', 'her']);
 
 function clauseBreakBetween(text, left, right) {
   return CLAUSE_BREAK.test(text.slice(left.end, right.start));
 }
 
+const BE_FORMS = new Set(['is', 'are', 'was', 'were', 'be', 'been', 'being']);
+
+function isPassiveParticiple(tokens, index) {
+  const word = tokens[index].word;
+  return BE_FORMS.has(tokens[index - 1]?.word ?? '') && !word.endsWith('ing');
+}
+
 export function isVerbUse(tokens, index) {
   const previous = tokens[index - 1]?.word ?? '';
   const isPossessive = POSSESSIVES.has(previous) || previous.endsWith("'s") || previous.endsWith('’s');
-  return previous !== 'to' && !isPossessive;
+  const isIngNoun = tokens[index].word.endsWith('ing') && !BE_FORMS.has(previous);
+  return previous !== 'to' && !isPossessive && !isPassiveParticiple(tokens, index) && !isIngNoun;
 }
 
 export function subjectBefore(tokens, index, text) {
   for (let back = index - 1; back >= 0 && back >= index - 5; back -= 1) {
     if (clauseBreakBetween(text, tokens[back], tokens[back + 1])) return null;
+    if (COORDINATORS.has(tokens[back].word)) return null;
     if (!SUBJECT_SKIP.has(tokens[back].word)) return tokens[back].word;
   }
   return null;

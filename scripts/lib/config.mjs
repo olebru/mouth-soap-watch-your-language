@@ -90,6 +90,7 @@ export function loadConfiguration(root, rulesPath = RULES_PATH) {
     allowed: [...asArray(rules.verbs?.['allowed-terms']), ...asArray(glossary.allowed).map((item) => item.phrase)],
     abbreviations: new Set(Object.keys(glossary.abbreviations ?? {}).map((key) => key.toLowerCase())),
     glossaryEntries: [...termEntries(glossary), ...retiredEntries(glossary)],
+    terms: asArray(glossary.terms).map((term) => ({ term: String(term.term), contexts: asArray(term.contexts), identifiers: asArray(term.identifiers).map(String) })),
     persons: personWords(glossary),
     dismissed,
   };
