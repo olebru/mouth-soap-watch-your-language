@@ -43,6 +43,9 @@ through a person.
 | Why text personifies software, with sources | `knowledge/why-text-personifies-software.md` |
 | The YAML parser, `yaml` 2.9.1 (ISC license) | `vendor/` |
 | The eval suite | `evals/` |
+| The unit tests | `tests/`, `node --test tests/` |
+| The release checklist | `release-check.sh --perf-repo <large repository> [--evals]` |
+| The history replay | `scripts/replay.mjs --commits <n> --sheet <file.csv>` |
 
 ## Enforcement
 
@@ -53,6 +56,14 @@ repository.
 | --- | --- |
 | `SessionStart` | Adds the glossary and the list of rules to the context of each Claude session |
 | `PreToolUse` | Runs the scanner on the staged changes before `git commit`, and on the branch and its commit messages before `git push` and `gh pr create`, and blocks the command when it reports findings. Blocks `git commit -a`. Blocks the command when the scanner cannot run |
+
+With `enforcement: warn` in the glossary, the hook does not block. It shows the findings and appends
+them to `.git/mouth-soap-warnings.jsonl`. Use warn mode in a new repository until the replay
+numbers are acceptable. A scanner error blocks the command in both modes.
+
+Before you enforce the gate in an existing repository, run `scripts/replay.mjs` in it. The script
+scans each of the last commits as the gate scans a commit, counts the findings by rule and by file
+type, and writes a sheet with one row for each finding and an empty verdict column.
 
 The hooks run in Claude Code sessions only. A commit from an IDE or a terminal outside Claude Code
 does not run them; the push from a Claude session then scans the whole branch. A user can also

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -90,6 +89,17 @@ function listPathFiles(root, path) {
   return walkFiles(root, path);
 }
 
+export function commitScope(root, sha) {
+  const parents = git(root, ['rev-list', '--parents', '-n', '1', sha]).trim().split(' ').slice(1);
+  const parent = parents[0] ?? git(root, ['hash-object', '-t', 'tree', '--stdin'], '').trim();
+  return {
+    label: `commit ${sha.slice(0, 12)}`,
+    base: parents[0] ?? null,
+    files: diffFiles(root, [parent, sha], (file) => git(root, ['show', `${sha}:${file}`])),
+    commits: commitSources(root, `${sha}^!`),
+  };
+}
+
 function pathScope(root, path) {
   const files = listPathFiles(root, path);
   return { label: `path ${path}`, base: null, files: files.map((file) => ({ file, addedLines: null, read: () => readFileSync(join(root, file), 'utf8') })), commits: [] };
@@ -101,20 +111,24 @@ function textScope(text, isCommit) {
     : { label: 'pasted text', base: null, files: [{ file: 'pasted text.md', addedLines: null, read: () => text }], commits: [] };
 }
 
-function existingIdentifiers(root, base, names) {
-  if (base === null || names.size === 0) return new Set();
-  const folder = mkdtempSync(join(tmpdir(), 'mouth-soap-'));
-  const listPath = join(folder, 'names');
-  writeFileSync(listPath, [...names].join('\n'));
+const EXISTENCE_TIMEOUT_MS = 20000;
+const EXCLUDED_PATHSPECS = ['node_modules', 'vendor', 'dist', 'build', 'bin', 'obj', 'wwwroot/lib', '.mouth-soap'].map((folder) => `:(glob,exclude)**/${folder}/**`);
+
+function existsAtBase(root, base, name, ignoreGlobs) {
+  const pathspecs = ['.', ...EXCLUDED_PATHSPECS, ...ignoreGlobs.map((glob) => `:(glob,exclude)${glob}`)];
   try {
-    const output = git(root, ['grep', '-h', '-o', '-w', '-F', '-I', '-f', listPath, base, '--', '.']);
-    return new Set(output.split('\n').filter((line) => line.length > 0).map((line) => line.replace(/^[^:]*:/, '')));
+    execFileSync('git', ['grep', '-q', '-w', '-F', '-I', '-e', name, base, '--', ...pathspecs], { cwd: root, stdio: 'ignore', timeout: EXISTENCE_TIMEOUT_MS });
+    return true;
   } catch (error) {
-    if (error.status === 1) return new Set();
-    throw error;
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
+    if (error.status === 1) return false;
+    const reason = error.signal ? `it did not finish in ${EXISTENCE_TIMEOUT_MS / 1000} seconds` : `it exited with ${error.status}`;
+    throw new Error(`git grep for the identifier "${name}" at ${base} failed: ${reason}`);
   }
+}
+
+function existingNames(root, base, names, ignoreGlobs) {
+  if (base === null) return new Set();
+  return new Set([...names].filter((name) => existsAtBase(root, base, name, ignoreGlobs)));
 }
 
 function contextMatchers(config) {
@@ -141,14 +155,14 @@ function stringMeasureFindings(units) {
     .flatMap((unit) => measureText('string', unit.text, null).violations.filter((violation) => violation.rule === 'S1').map((violation) => ({ rule: 'S1', line: unit.line, text: violation.text, replacement: 'two or more sentences', source: 'scripts/measure.mjs' })));
 }
 
-function scanFile(compiled, matchers, source, text, newIdentifiers) {
+function scanFile(compiled, matchers, source, text) {
   const extracted = extract(source.file, text, source.addedLines);
   const fileContexts = contextsOf(matchers, source.file);
   const fromUnits = extracted.units.flatMap((unit) => checkUnit(compiled, unit, fileContexts));
   const isTest = isTestFile(source.file);
   const fromIdentifiers = extracted.identifiers
-    .filter((identifier) => newIdentifiers === null || newIdentifiers.has(identifier.name))
-    .flatMap((identifier) => checkIdentifier(compiled, identifier, fileContexts, isTest));
+    .flatMap((identifier) => checkIdentifier(compiled, identifier, fileContexts, isTest))
+    .map((item) => ({ ...item, isCodeIdentifier: true }));
   const measured = extracted.kind === 'prose' ? measureFindings(source.file, text, source.addedLines, {}) : stringMeasureFindings(extracted.units);
   return [...fromUnits, ...fromIdentifiers, ...measured].map((item) => ({ ...item, file: source.file }));
 }
@@ -179,11 +193,10 @@ function loadSources(root, scope, config) {
     .filter(({ source, text }) => !isExcluded(source.file, config.ignore, text));
 }
 
-function newIdentifierSet(root, scope, loaded) {
-  if (scope.base === null) return null;
-  const candidates = new Set(loaded.flatMap(({ source, text }) => extract(source.file, text, source.addedLines).identifiers.map((identifier) => identifier.name)));
-  const existing = existingIdentifiers(root, scope.base, candidates);
-  return new Set([...candidates].filter((name) => !existing.has(name)));
+function withoutExistingIdentifiers(root, scope, config, findings) {
+  const names = new Set(findings.filter((item) => item.isCodeIdentifier).map((item) => item.text));
+  const existing = existingNames(root, scope.base, names, config.ignore);
+  return findings.filter((item) => !item.isCodeIdentifier || !existing.has(item.text));
 }
 
 export function scan(root, scope) {
@@ -191,11 +204,11 @@ export function scan(root, scope) {
   const compiled = compile(config);
   const matchers = contextMatchers(config);
   const loaded = loadSources(root, scope, config);
-  const newIdentifiers = newIdentifierSet(root, scope, loaded);
-  const fromFiles = loaded.flatMap(({ source, text }) => {
+  const scanned = loaded.flatMap(({ source, text }) => {
     const lines = text.split('\n');
-    return scanFile(compiled, matchers, source, text, newIdentifiers).map((item) => ({ ...item, lineText: lines[item.line - 1] ?? '' }));
+    return scanFile(compiled, matchers, source, text).map((item) => ({ ...item, lineText: lines[item.line - 1] ?? '' }));
   });
+  const fromFiles = withoutExistingIdentifiers(root, scope, config, scanned);
   const fromCommits = scope.commits.flatMap((commit) => {
     const lines = commit.message.split('\n');
     return scanCommit(compiled, commit).map((item) => ({ ...item, lineText: lines[item.line - 1] ?? '' }));
@@ -203,7 +216,14 @@ export function scan(root, scope) {
   const all = unique([...fromFiles, ...fromCommits]).map((item) => ({ ...item, replacement: item.replacement || config.ruleRequire[item.rule] || '' }));
   const dismissed = all.filter((item) => isDismissed(config, item, item.lineText));
   const findings = all.filter((item) => !isDismissed(config, item, item.lineText));
-  return { label: scope.label, glossary: config.hasGlossary ? relative(root, config.glossaryPath) : 'none', findings, dismissed, sources: loaded.length + scope.commits.length };
+  return {
+    label: scope.label,
+    glossary: config.hasGlossary ? relative(root, config.glossaryPath) : 'none',
+    enforcement: config.enforcement,
+    findings,
+    dismissed,
+    sources: loaded.length + scope.commits.length,
+  };
 }
 
 export function scopeFor(root, options, stdinText) {

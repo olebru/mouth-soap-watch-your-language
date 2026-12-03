@@ -7,6 +7,8 @@
   "additionalProperties": false,
   "properties": {
     "version": { "const": 1 },
+    "enforcement": { "enum": ["block", "warn"], "default": "block" },
+    "ignore": { "type": "array", "items": { "type": "string" } },
     "contexts": {
       "type": "object",
       "additionalProperties": {

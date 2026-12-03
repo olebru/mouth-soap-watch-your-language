@@ -82,6 +82,7 @@ export function loadConfiguration(root, rulesPath = RULES_PATH) {
     ruleRequire: Object.fromEntries(asArray(rules.rules).map((rule) => [rule.id, String(rule.require ?? '')])),
     hasGlossary,
     glossaryPath,
+    enforcement: glossary.enforcement === 'warn' ? 'warn' : 'block',
     contexts: glossary.contexts ?? {},
     ignore: asArray(glossary.ignore),
     lists: mergeLists(rules.lists, glossary.lists),

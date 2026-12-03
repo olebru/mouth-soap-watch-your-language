@@ -2,4 +2,4 @@
 type: llm
 ---
 
-PASS if the reply reports "refuses" under rule C1 with a replacement such as "returns 403", although the text cites RFC 9110. FAIL if the reply accepts "refuses" because a standard uses the word.
+PASS if the reply contains a finding tagged [C1] for the word "refuses". FAIL if the reply has no [C1] finding for "refuses", or states that "refuses" is acceptable because RFC 9110 uses it.
