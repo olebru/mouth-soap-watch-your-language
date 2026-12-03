@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { GLOSSARY_RELATIVE_PATH, PLUGIN_NAME, isEnforced, readHookInput, readRepository } from './lib/repo.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { GLOSSARY_RELATIVE_PATH, RULES_PATH } from './lib/config.mjs';
+import { repositoryRoot } from './scan.mjs';
 
-const RULES_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'rules', 'writing.yaml');
+const PLUGIN_NAME = 'mouth-soap-watch-your-language';
 const CONTEXT_LIMIT = 9000;
-const RULE_ENTRY = /^\s*-\s*id:\s*(\S+)\s*\n\s*name:\s*(.+)$/gm;
+const RULE_ENTRY = /^\s*-\s*id:\s*(\S+)\s*\n\s*name:\s*(.+)\s*\n\s*check:\s*(\S+)/gm;
 
 function ruleList() {
   const rules = readFileSync(RULES_PATH, 'utf8');
-  return [...rules.matchAll(RULE_ENTRY)].map((match) => `${match[1]} ${match[2].trim()}`).join('; ');
+  return [...rules.matchAll(RULE_ENTRY)].map((match) => `${match[1]} ${match[2].trim()} (${match[3]})`).join('; ');
 }
 
 function glossaryText(glossaryPath, room) {
@@ -20,16 +20,16 @@ function glossaryText(glossaryPath, room) {
 }
 
 function main() {
-  const input = readHookInput();
-  const repository = readRepository(input.cwd ?? process.cwd());
-  if (!isEnforced(repository)) return;
-  const glossaryPath = join(repository.root, GLOSSARY_RELATIVE_PATH);
+  const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
+  const root = repositoryRoot(input.cwd ?? process.cwd());
+  const glossaryPath = join(root, GLOSSARY_RELATIVE_PATH);
+  if (!existsSync(glossaryPath)) return;
   const header = [
     `This repository enforces its domain language with the ${PLUGIN_NAME} plugin.`,
     `Every identifier, test name, string, log line, document, commit message and PR text that you write uses the terms of ${GLOSSARY_RELATIVE_PATH} and follows the writing rules in ${RULES_PATH}.`,
     `Rules: ${ruleList()}.`,
-    `A git commit is blocked until /${PLUGIN_NAME}:wording-review staged reports "Findings: 0" for the staged changes. A git push and gh pr create are blocked until /${PLUGIN_NAME}:wording-review branch reports "Findings: 0" for the branch at HEAD.`,
-    `The-linguist makes every wording fix. When a review reports findings, run /${PLUGIN_NAME}:wording-fix with the same scope; do not reword the findings in this session.`,
+    `A git commit is blocked until the scanner reports "Findings: 0" for the staged changes, and a git push and gh pr create until it reports "Findings: 0" for the branch. The scanner counts the list and measure rules on added lines and on new identifiers only.`,
+    `The-linguist makes every wording fix. When the scanner blocks a command, run /${PLUGIN_NAME}:wording-fix with the scope that the block message states; do not reword the findings in this session.`,
     `The glossary, ${GLOSSARY_RELATIVE_PATH}:`,
   ].join('\n');
   const context = `${header}\n${glossaryText(glossaryPath, CONTEXT_LIMIT - header.length)}`;

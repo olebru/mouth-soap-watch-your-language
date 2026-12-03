@@ -214,6 +214,7 @@ function readOptions() {
     options: {
       staged: { type: 'boolean' },
       branch: { type: 'string' },
+      messages: { type: 'string' },
       worktree: { type: 'boolean' },
       path: { type: 'string' },
       text: { type: 'boolean' },
@@ -231,6 +232,7 @@ function sourcesFor(options, cwd) {
     const content = (root, file) => git(root, ['show', `HEAD:${file}`]);
     return [...diffSources(cwd, [`${options.branch}...HEAD`], content), ...commitSources(cwd, options.branch)];
   }
+  if (options.messages) return commitSources(cwd, options.messages);
   if (options.path) return pathSources(cwd, options.path);
   if (options.text || options.commit) {
     return [{ file: options.commit ? 'commit message' : 'text', text: readFileSync(0, 'utf8'), addedLines: null, options: { lineEndsSentence: Boolean(options.commit) } }];
@@ -242,7 +244,7 @@ function main() {
   const options = readOptions();
   const sources = sourcesFor(options, process.cwd());
   if (!sources) {
-    process.stderr.write('measure: pass one of --staged, --branch <base>, --worktree, --path <path>, --text or --commit\n');
+    process.stderr.write('measure: pass one of --staged, --branch <base>, --messages <base>, --worktree, --path <path>, --text or --commit\n');
     process.exit(2);
   }
   let sentences = 0;

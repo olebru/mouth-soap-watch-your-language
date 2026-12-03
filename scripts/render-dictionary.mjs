@@ -3,30 +3,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { readYaml } from './lib/config.mjs';
 
 const TEMPLATE_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'templates', 'dictionary.html');
 const PLACEHOLDER = '__GLOSSARY_JSON__';
-const LIST_KEYS = [
-  { list: 'terms', key: 'term' },
-  { list: 'retired', key: 'word' },
-  { list: 'allowed', key: 'phrase' },
-];
 const REQUIRED_TERM_FIELDS = ['term', 'kind', 'definition'];
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
-
-function countYamlKeys(yamlText, key) {
-  const pattern = new RegExp(`(?:^|[{,])[ \\t]*(?:-[ \\t]*)?\\{?[ \\t]*${key}[ \\t]*:`, 'gm');
-  return yamlText.match(pattern)?.length ?? 0;
-}
-
-function countMismatches(yamlText, glossary) {
-  return LIST_KEYS.flatMap(({ list, key }) => {
-    const inYaml = countYamlKeys(yamlText, key);
-    const inJson = glossary[list]?.length ?? 0;
-    return inYaml === inJson ? [] : [`${list}: the YAML contains ${inYaml} items and the JSON contains ${inJson}`];
-  });
-}
 
 function incompleteTerms(glossary) {
   return (glossary.terms ?? []).flatMap((entry, index) =>
@@ -44,12 +27,11 @@ function readOptions() {
   const { values } = parseArgs({
     options: {
       glossary: { type: 'string' },
-      json: { type: 'string' },
       title: { type: 'string' },
       out: { type: 'string' },
     },
   });
-  const missing = ['glossary', 'json', 'title', 'out'].filter((name) => !values[name]);
+  const missing = ['glossary', 'title', 'out'].filter((name) => !values[name]);
   if (missing.length > 0) {
     process.stderr.write(`render-dictionary: missing --${missing.join(', --')}\n`);
     process.exit(2);
@@ -59,11 +41,10 @@ function readOptions() {
 
 function main() {
   const options = readOptions();
-  const yamlText = readFileSync(options.glossary, 'utf8');
-  const glossary = JSON.parse(readFileSync(options.json, 'utf8'));
-  const errors = [...countMismatches(yamlText, glossary), ...incompleteTerms(glossary)];
+  const glossary = readYaml(options.glossary);
+  const errors = incompleteTerms(glossary);
   if (errors.length > 0) {
-    process.stderr.write(`render-dictionary: the JSON does not match the glossary\n${errors.map((line) => `  ${line}\n`).join('')}`);
+    process.stderr.write(`render-dictionary: the glossary has incomplete terms\n${errors.map((line) => `  ${line}\n`).join('')}`);
     process.exit(1);
   }
   const payload = { title: options.title, generated: new Date().toISOString().slice(0, 10), glossary };

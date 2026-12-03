@@ -1,22 +1,17 @@
 #!/usr/bin/env node
-import {
-  PLUGIN_NAME,
-  RECORD_FOLDER_NAME,
-  hasPassRecord,
-  headCommit,
-  isEnforced,
-  readHookInput,
-  readRepository,
-  stagedFingerprint,
-} from './lib/repo.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { GLOSSARY_RELATIVE_PATH } from './lib/config.mjs';
+import { formatResult, repositoryRoot, scan, scopeFor } from './scan.mjs';
+import { execFileSync } from 'node:child_process';
 
+const PLUGIN_NAME = 'mouth-soap-watch-your-language';
 const GIT_OPTIONS = String.raw`(?:\s+(?:-C\s+\S+|-c\s+\S+|--[\w-]+(?:=\S+)?))*`;
 const GIT_COMMIT = new RegExp(String.raw`\bgit${GIT_OPTIONS}\s+commit\b`);
 const GIT_PUSH = new RegExp(String.raw`\bgit${GIT_OPTIONS}\s+push\b`);
 const GH_PR_CREATE = /\bgh\s+pr\s+create\b/;
 const COMMIT_ALL_FLAG = /\bcommit\b[^|;&]*\s(?:-[b-zA-Z]*a[a-zA-Z]*|--all)(?=\s|$)/;
-const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
-const REVIEW_COMMAND = `/${PLUGIN_NAME}:wording-review`;
+const SHOWN_FINDINGS = 25;
 const FIX_COMMAND = `/${PLUGIN_NAME}:wording-fix`;
 
 function deny(reason) {
@@ -28,51 +23,65 @@ function deny(reason) {
   process.exit(0);
 }
 
-function touchedText(input) {
-  if (input.tool_name === 'Bash') return String(input.tool_input?.command ?? '');
-  if (FILE_TOOLS.has(input.tool_name)) return String(input.tool_input?.file_path ?? input.tool_input?.notebook_path ?? '');
-  return '';
+function readHookInput() {
+  const text = readFileSync(0, 'utf8');
+  return text.trim().length === 0 ? {} : JSON.parse(text);
 }
 
-function gateCommit(repository, command) {
-  if (COMMIT_ALL_FLAG.test(command)) {
-    deny('git commit -a and --all are blocked. Stage the files with git add, review the staged changes, then commit without -a.');
+function readRoot(cwd) {
+  try {
+    return { state: 'present', root: execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() };
+  } catch (error) {
+    const message = String(error.stderr ?? error.message);
+    return message.includes('not a git repository') ? { state: 'absent' } : { state: 'unknown', message };
   }
-  const fingerprint = stagedFingerprint(repository);
-  if (fingerprint.isEmpty || hasPassRecord(repository, 'staged', fingerprint.hash)) return;
-  deny(
-    `the commit is blocked: the staged changes have no passing review. Run ${REVIEW_COMMAND} staged. When it reports findings, run ${FIX_COMMAND} staged: the-linguist makes the wording fixes, not this session. Stage the fixes and run the review again. The commit runs when the-linguist reports "Findings: 0" for exactly these staged changes.`,
-  );
 }
 
-function gatePublish(repository, action) {
-  const head = headCommit(repository);
-  if (hasPassRecord(repository, 'commit', head)) return;
-  deny(
-    `${action} is blocked: commit ${head.slice(0, 12)} has no passing review of the branch. Run ${REVIEW_COMMAND} branch. When it reports findings, run ${FIX_COMMAND} branch: the-linguist makes the wording fixes, not this session. Commit the fixes and run the review again. ${action} runs when the-linguist reports "Findings: 0" for the branch at this commit.`,
-  );
+function defaultBase(root) {
+  try {
+    return execFileSync('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  } catch {
+    return 'origin/main';
+  }
+}
+
+function blockedText(result, action, fixScope) {
+  const shown = formatResult({ ...result, findings: result.findings.slice(0, SHOWN_FINDINGS), dismissed: [] });
+  const more = result.findings.length > SHOWN_FINDINGS ? `\n... and ${result.findings.length - SHOWN_FINDINGS} more findings.` : '';
+  return `${action} is blocked: the scanner reports ${result.findings.length} wording findings. Run ${FIX_COMMAND} ${fixScope}: the-linguist makes the wording fixes, not this session. ${action} runs when the scanner reports "Findings: 0".\n${shown}${more}`;
+}
+
+function gateCommit(root, command) {
+  if (COMMIT_ALL_FLAG.test(command)) {
+    deny('git commit -a and --all are blocked. Stage the files with git add, then commit without -a.');
+  }
+  const result = scan(root, scopeFor(root, { staged: true }));
+  if (result.findings.length > 0) deny(blockedText(result, 'The commit', 'staged'));
+}
+
+function gatePublish(root, action) {
+  const result = scan(root, scopeFor(root, { branch: defaultBase(root) }));
+  if (result.findings.length > 0) deny(blockedText(result, action, 'branch'));
 }
 
 function main() {
   const input = readHookInput();
-  const text = touchedText(input);
-  if (text.includes(RECORD_FOLDER_NAME)) {
-    deny(`the pass records in ${RECORD_FOLDER_NAME} are written only by the review hook. This call is blocked.`);
-  }
   if (input.tool_name !== 'Bash') return;
-  const isCommit = GIT_COMMIT.test(text);
-  const isPush = GIT_PUSH.test(text);
-  const isPullRequest = GH_PR_CREATE.test(text);
+  const command = String(input.tool_input?.command ?? '');
+  const isCommit = GIT_COMMIT.test(command);
+  const isPush = GIT_PUSH.test(command);
+  const isPullRequest = GH_PR_CREATE.test(command);
   if (!isCommit && !isPush && !isPullRequest) return;
-  const repository = readRepository(input.cwd ?? process.cwd());
-  if (repository.state === 'unknown') deny(`the git state could not be read, so the command is blocked: ${repository.message.trim()}`);
-  if (!isEnforced(repository)) return;
+  const location = readRoot(input.cwd ?? process.cwd());
+  if (location.state === 'unknown') deny(`the git state could not be read, so the command is blocked: ${location.message.trim()}`);
+  if (location.state === 'absent' || !existsSync(join(location.root, GLOSSARY_RELATIVE_PATH))) return;
+  const root = repositoryRoot(location.root);
   try {
-    if (isCommit) gateCommit(repository, text);
-    if (isPush) gatePublish(repository, 'git push');
-    if (isPullRequest) gatePublish(repository, 'gh pr create');
+    if (isCommit) gateCommit(root, command);
+    if (isPush) gatePublish(root, 'git push');
+    if (isPullRequest) gatePublish(root, 'gh pr create');
   } catch (error) {
-    deny(`the review state could not be read, so the command is blocked: ${String(error.stderr ?? error.message).trim()}`);
+    deny(`the scanner could not run, so the command is blocked: ${String(error.stderr ?? error.message).trim()}`);
   }
 }
 

@@ -9,8 +9,10 @@ surfaces:
   log-text: log lines and exception messages
 
 checks:
-  list: counted. The finding quotes the list entry that the text matches. Two runs on the same text report the same finding.
-  measure: counted. The finding states the measured value and the limit, measured with the counting rules below.
+  list: counted by scripts/scan.mjs on added lines and on new identifiers. The finding quotes the list entry that the text matches. Two runs on the same text report the same finding.
+  measure: counted by scripts/scan.mjs with scripts/measure.mjs, with the counting rules below.
+  new-identifier: an identifier counts when it occurs in an added line and does not occur in the base version of the repository (git grep at HEAD for staged and worktree changes, at the merge base for a branch). In a path scope every identifier counts. An existing name that the change only uses is not counted.
+  agent: applies to the report of the-linguist itself.
   proposal: not counted, and it does not block a commit. The report lists it under Proposals with a list entry or a glossary entry that a person can add. After a person adds the entry, the matching text is a list finding.
 
 counting:
@@ -439,7 +441,7 @@ rules:
 
   - id: N2
     name: boolean names
-    check: measure
+    check: proposal
     list: lists.boolean-prefixes
     surfaces: [identifier]
     reject: a boolean field, property, variable or method whose name does not start with a word from boolean-prefixes, or a name with such a prefix whose type is not boolean
@@ -502,14 +504,14 @@ rules:
 
   - id: K1
     name: contract names
-    check: measure
+    check: proposal
     surfaces: [identifier]
     reject: a rename of a route, a JSON field, a table, a column, an event name or a public API member that a published release contains, without a migration path, measured with git tag and git log -S
     require: the migration path and a release note in the same change
 
   - id: V1
     name: the voice of a finding
-    check: list
+    check: agent
     surfaces: [finding]
     reject: maybe, consider, perhaps, might, could, minor, nit, slightly, mostly, a bit, close enough, in this context, arguably
     require: a finding states the violation, the rule ID, the quoted text and the replacement
@@ -585,4 +587,6 @@ verbs:
     - JWT claim
     - TLS trust
     - heartbeat
-    - a lock is held
+    - lock is held
+    - locks are held
+    - held lock
