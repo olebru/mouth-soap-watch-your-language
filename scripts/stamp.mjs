@@ -3,15 +3,36 @@ import { existsSync, readFileSync } from 'node:fs';
 import { AGENT_TYPE, headCommit, isEnforced, readHookInput, readRepository, stagedFingerprint, writePassRecord } from './lib/repo.mjs';
 
 const SCOPE_LINE = /^Scope: (staged|branch \S+\.\.([0-9a-f]{40}))\. Glossary: [^\n]*\. Findings: (\d+)\.$/;
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 
-function lastTextFromTranscript(path) {
-  if (!path || !existsSync(path)) return '';
-  const lines = readFileSync(path, 'utf8').trim().split('\n').reverse();
-  for (const line of lines) {
-    const entry = JSON.parse(line);
-    const content = entry.message?.content;
-    if (entry.type !== 'assistant' || !Array.isArray(content)) continue;
-    const text = content.filter((part) => part.type === 'text').map((part) => part.text).join('\n');
+function readTranscript(path) {
+  if (!path || !existsSync(path)) return { state: 'absent' };
+  try {
+    const entries = readFileSync(path, 'utf8')
+      .split('\n')
+      .filter((line) => line.trim().length > 0)
+      .map((line) => JSON.parse(line));
+    return { state: 'present', entries };
+  } catch (error) {
+    return { state: 'unknown', message: error.message };
+  }
+}
+
+function contentParts(entry) {
+  const content = entry.message?.content;
+  return entry.type === 'assistant' && Array.isArray(content) ? content : [];
+}
+
+function hasFileEdit(entries) {
+  return entries.some((entry) => contentParts(entry).some((part) => part.type === 'tool_use' && EDIT_TOOLS.has(part.name)));
+}
+
+function lastText(entries) {
+  for (const entry of [...entries].reverse()) {
+    const text = contentParts(entry)
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text)
+      .join('\n');
     if (text.trim()) return text;
   }
   return '';
@@ -39,7 +60,13 @@ function main() {
   if (input.agent_type !== AGENT_TYPE) return;
   const repository = readRepository(input.cwd ?? process.cwd());
   if (!isEnforced(repository)) return;
-  const report = input.last_assistant_message || lastTextFromTranscript(input.agent_transcript_path);
+  const transcript = readTranscript(input.agent_transcript_path);
+  if (transcript.state !== 'present') return;
+  if (hasFileEdit(transcript.entries)) {
+    notify('the-linguist edited files in this run, so no pass record is written. Stage the changes and run the review again.');
+    return;
+  }
+  const report = input.last_assistant_message || lastText(transcript.entries);
   const match = SCOPE_LINE.exec(firstLine(report));
   if (!match || Number(match[3]) !== 0) return;
   const record = recordFor(repository, match);

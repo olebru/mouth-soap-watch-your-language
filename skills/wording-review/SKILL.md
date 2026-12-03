@@ -24,11 +24,12 @@ description: >
 3. Resolve `GLOSSARY`: the absolute path of `.mouth-soap/glossary.yaml` in the root of the current
    git repository (`git rev-parse --show-toplevel`), or in the current directory when it is not a
    git repository. When the file does not exist, `GLOSSARY` is `none`.
-4. Delegate to the `mouth-soap-watch-your-language:the-linguist` agent. Give it `RULES`, `GLOSSARY`
-   and `SCOPE` as three labeled lines (`SCOPE: staged`, `SCOPE: branch origin/main`), and the pasted
-   text in full when the scope is pasted text.
+4. Delegate to the `mouth-soap-watch-your-language:the-linguist` agent. Give it `MODE: review`,
+   `RULES`, `GLOSSARY` and `SCOPE` as four labeled lines (`SCOPE: staged`,
+   `SCOPE: branch origin/main`), and the pasted text in full when the scope is pasted text.
 5. Your final reply is the report of the agent, copied character for character. Add no sentence
    before it or after it, and do not summarize, shorten or reword it. The rule IDs in brackets stay.
 6. Do not edit files, post to GitHub, commit or push, also when the report lists replacements.
-   When the report has findings, the commit or push stays blocked until a new review of the fixed
-   changes reports `Findings: 0`.
+   The-linguist makes every wording fix: when the report has findings, run
+   `/mouth-soap-watch-your-language:wording-fix` with the same scope. The commit or push stays
+   blocked until a new review of the fixed changes reports `Findings: 0`.

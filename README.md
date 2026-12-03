@@ -2,8 +2,8 @@
 
 A Claude Code plugin that enforces one domain language in a repository. It contains
 `the-linguist`, an agent that reviews code and text against the glossary of the repository and a
-set of writing rules, and hooks that block a commit, a push and a pull request until the review
-reports zero findings.
+set of writing rules and makes every wording fix, and hooks that block a commit, a push and a pull
+request until the review reports zero findings.
 
 There are no severity levels and no exceptions that the agent grants. An exception exists only as
 an entry in the glossary, which a person approves.
@@ -14,6 +14,7 @@ an entry in the glossary, which a person approves.
 | --- | --- |
 | The agent, `mouth-soap-watch-your-language:the-linguist` | `agents/the-linguist.md` |
 | The review, `/mouth-soap-watch-your-language:wording-review` | `skills/wording-review/SKILL.md` |
+| The fix, `/mouth-soap-watch-your-language:wording-fix` | `skills/wording-fix/SKILL.md` |
 | The dictionary page, `/mouth-soap-watch-your-language:dictionary` | `skills/dictionary/SKILL.md`, `templates/dictionary.html`, `scripts/render-dictionary.mjs` |
 | The hooks | `hooks/hooks.json`, `scripts/session-context.mjs`, `scripts/gate.mjs`, `scripts/stamp.mjs` |
 | The writing rules, with rule IDs | `rules/writing.yaml` |
@@ -31,7 +32,7 @@ repository.
 | --- | --- |
 | `SessionStart` | Adds the glossary and the list of rules to the context of each Claude session |
 | `PreToolUse` | Blocks `git commit` until a review of exactly the staged changes reports `Findings: 0`. Blocks `git push` and `gh pr create` until a review of the branch at the current HEAD reports `Findings: 0`. Blocks `git commit -a`. Blocks any write to the pass records |
-| `SubagentStop` | When `the-linguist` reports `Findings: 0`, writes a pass record to `.git/mouth-soap-pass-records/` for the staged changes or for the HEAD commit |
+| `SubagentStop` | When `the-linguist` reports `Findings: 0` in a run that edited no file, writes a pass record to `.git/mouth-soap-pass-records/` for the staged changes or for the HEAD commit. A fix run never writes a pass record |
 
 A pass record matches one exact state. A change to the staged content, or a new commit, requires a
 new review.
@@ -58,7 +59,9 @@ claude --plugin-dir ~/github/olebru/mouth-soap-watch-your-language
    `schema/glossary.schema.json`.
 2. Run `/mouth-soap-watch-your-language:wording-review` with `staged`, `branch`, a PR number, a
    path or a text in quotes.
-3. Run `/mouth-soap-watch-your-language:dictionary` to see the glossary as a page.
+3. Run `/mouth-soap-watch-your-language:wording-fix` with `staged`, `branch` or a path to let
+   `the-linguist` fix the findings. Stage the changes and review again before a commit.
+4. Run `/mouth-soap-watch-your-language:dictionary` to see the glossary as a page.
 
 ## Evals
 

@@ -17,6 +17,7 @@ const GH_PR_CREATE = /\bgh\s+pr\s+create\b/;
 const COMMIT_ALL_FLAG = /\bcommit\b[^|;&]*\s(?:-[b-zA-Z]*a[a-zA-Z]*|--all)(?=\s|$)/;
 const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 const REVIEW_COMMAND = `/${PLUGIN_NAME}:wording-review`;
+const FIX_COMMAND = `/${PLUGIN_NAME}:wording-fix`;
 
 function deny(reason) {
   process.stdout.write(
@@ -40,7 +41,7 @@ function gateCommit(repository, command) {
   const fingerprint = stagedFingerprint(repository);
   if (fingerprint.isEmpty || hasPassRecord(repository, 'staged', fingerprint.hash)) return;
   deny(
-    `the commit is blocked: the staged changes have no passing review. Run ${REVIEW_COMMAND} staged, fix every finding, stage the fixes and run the review again. The commit runs when the-linguist reports "Findings: 0" for exactly these staged changes.`,
+    `the commit is blocked: the staged changes have no passing review. Run ${REVIEW_COMMAND} staged. When it reports findings, run ${FIX_COMMAND} staged: the-linguist makes the wording fixes, not this session. Stage the fixes and run the review again. The commit runs when the-linguist reports "Findings: 0" for exactly these staged changes.`,
   );
 }
 
@@ -48,7 +49,7 @@ function gatePublish(repository, action) {
   const head = headCommit(repository);
   if (hasPassRecord(repository, 'commit', head)) return;
   deny(
-    `${action} is blocked: commit ${head.slice(0, 12)} has no passing review of the branch. Run ${REVIEW_COMMAND} branch, fix every finding, commit the fixes and run the review again. ${action} runs when the-linguist reports "Findings: 0" for the branch at this commit.`,
+    `${action} is blocked: commit ${head.slice(0, 12)} has no passing review of the branch. Run ${REVIEW_COMMAND} branch. When it reports findings, run ${FIX_COMMAND} branch: the-linguist makes the wording fixes, not this session. Commit the fixes and run the review again. ${action} runs when the-linguist reports "Findings: 0" for the branch at this commit.`,
   );
 }
 

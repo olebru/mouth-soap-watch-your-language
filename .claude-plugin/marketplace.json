@@ -6,7 +6,7 @@
     {
       "name": "mouth-soap-watch-your-language",
       "source": "./",
-      "description": "A technical linguist agent that reviews code and text against a repository glossary and writing rules. Reports only."
+      "description": "A technical linguist agent that reviews code and text against a repository glossary and writing rules, makes the wording fixes, and blocks a commit until its review reports zero findings."
     }
   ]
 }

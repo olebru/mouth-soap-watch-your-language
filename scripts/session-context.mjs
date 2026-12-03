@@ -29,6 +29,7 @@ function main() {
     `Every identifier, test name, string, log line, document, commit message and PR text that you write uses the terms of ${GLOSSARY_RELATIVE_PATH} and follows the writing rules in ${RULES_PATH}.`,
     `Rules: ${ruleList()}.`,
     `A git commit is blocked until /${PLUGIN_NAME}:wording-review staged reports "Findings: 0" for the staged changes. A git push and gh pr create are blocked until /${PLUGIN_NAME}:wording-review branch reports "Findings: 0" for the branch at HEAD.`,
+    `The-linguist makes every wording fix. When a review reports findings, run /${PLUGIN_NAME}:wording-fix with the same scope; do not reword the findings in this session.`,
     `The glossary, ${GLOSSARY_RELATIVE_PATH}:`,
   ].join('\n');
   const context = `${header}\n${glossaryText(glossaryPath, CONTEXT_LIMIT - header.length)}`;
