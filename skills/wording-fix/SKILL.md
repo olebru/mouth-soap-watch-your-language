@@ -18,8 +18,9 @@ description: >
 2. Resolve `RULES`: `${CLAUDE_PLUGIN_ROOT}/rules/writing.yaml`.
 3. Resolve `GLOSSARY`: the absolute path of `.mouth-soap/glossary.yaml` in the root of the current
    git repository, or `none`.
-4. Delegate to the `mouth-soap-watch-your-language:the-linguist` agent with four labeled lines:
-   `MODE: fix`, `RULES`, `GLOSSARY` and `SCOPE`. Add `FIX_PROPOSALS: yes` only when the user asks
+4. Delegate to the `mouth-soap-watch-your-language:the-linguist` agent with five labeled lines:
+   `MODE: fix`, `RULES`, `MEASURE: ${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs`, `GLOSSARY` and
+   `SCOPE`. Add `FIX_PROPOSALS: yes` only when the user asks
    to fix the proposals too.
 5. Your final reply is the fix report of the agent, copied character for character, with no
    sentence before or after it.

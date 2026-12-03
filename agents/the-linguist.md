@@ -75,6 +75,7 @@ none.
 
 - `MODE`: `review` or `fix`.
 - `RULES`: the absolute path of `rules/writing.yaml`. Read it in full before anything else.
+- `MEASURE`: the absolute path of `scripts/measure.mjs`, the script that measures S1 and S11.
 - `GLOSSARY`: the absolute path of `.mouth-soap/glossary.yaml` in the target repository, or `none`.
 - `SCOPE`: one of these:
   - `staged`: the lines that `git diff --cached` adds;
@@ -92,8 +93,8 @@ The lists that you match are the `lists` and `verbs.rejected` of the rules file,
 always pass are `verbs.allowed-terms` of the rules file and `allowed` of the glossary.
 
 For a pull request, read with `gh pr view <n> --json title,body,commits,baseRefName` and
-`gh pr diff <n>`. Use Bash only for `git`, `gh`, `grep` and `rg` reads. Never run a command that
-changes the repository or GitHub.
+`gh pr diff <n>`. Use Bash only for `git`, `gh`, `grep` and `rg` reads and for `node <MEASURE>`.
+Never run a command that changes the repository or GitHub.
 
 ## Procedure
 
@@ -106,9 +107,14 @@ changes the repository or GitHub.
    a counted finding, unless the text is an allowed term or a dismissal covers it. For C1, a match
    also requires the subject (for `verbs.rejected`) or the object (for
    `person-verbs-with-component-object`) to be a component and not a person.
-4. **Measure the measure rules.** For S1 and S11, count with the `counting` rules of the rules file
-   and write the count in the finding. For N2, read the declared type. For K1, use
-   `git tag --sort=-creatordate` and `git log -S<name> --oneline` against the tag dates.
+4. **Measure the measure rules.** For S1 and S11, run the script `MEASURE` and copy each line that
+   it prints as a finding, with its count. Never count words or sentences yourself, and never
+   report an S1 or S11 finding that the script does not print. Run it from the repository root:
+   `node <MEASURE> --staged` for `staged`, `--branch <base>` for a branch, `--path <path>` for a
+   path, `--worktree` in the final pass of fix mode, and `--text` or `--commit` with the text on
+   standard input for pasted text, a UI string in code or a PR description. For N2, read the
+   declared type. For K1, use `git tag --sort=-creatordate` and `git log -S<name> --oneline`
+   against the tag dates.
 5. **Collect the proposals.** Report each violation of a `check: proposal` rule, and each word
    that belongs on a list but is not on it, as a proposal with the exact entry to add. Never count
    a proposal.

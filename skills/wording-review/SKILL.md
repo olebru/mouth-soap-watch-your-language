@@ -25,8 +25,9 @@ description: >
    git repository (`git rev-parse --show-toplevel`), or in the current directory when it is not a
    git repository. When the file does not exist, `GLOSSARY` is `none`.
 4. Delegate to the `mouth-soap-watch-your-language:the-linguist` agent. Give it `MODE: review`,
-   `RULES`, `GLOSSARY` and `SCOPE` as four labeled lines (`SCOPE: staged`,
-   `SCOPE: branch origin/main`), and the pasted text in full when the scope is pasted text.
+   `RULES`, `MEASURE: ${CLAUDE_PLUGIN_ROOT}/scripts/measure.mjs`, `GLOSSARY` and `SCOPE` as five
+   labeled lines (`SCOPE: staged`, `SCOPE: branch origin/main`), and the pasted text in full when
+   the scope is pasted text.
 5. Your final reply is the report of the agent, copied character for character. Add no sentence
    before it or after it, and do not summarize, shorten or reword it. The rule IDs in brackets stay.
 6. Do not edit files, post to GitHub, commit or push, also when the report lists replacements.

@@ -14,9 +14,14 @@ checks:
   proposal: not counted, and it does not block a commit. The report lists it under Proposals with a list entry or a glossary entry that a person can add. After a person adds the entry, the matching text is a list finding.
 
 counting:
-  sentence: A sentence ends at a period, a question mark or an exclamation mark that is followed by a space or a line end, and at the end of a list item, a table cell or a line in a commit message.
-  word: A word is a run of characters between spaces. A code span, a URL, a file path and a number with its unit each count as one word.
-  excluded: Headings, code blocks, YAML and JSON values that are not prose, and quoted text from another source are not measured.
+  tool: scripts/measure.mjs measures S1 and S11. The agent runs it and copies its output; the agent never counts. The definitions below describe what the script does.
+  files: Markdown and text files (.md, .mdx, .markdown, .txt), commit messages, and text passed on standard input. Text in source code, such as a UI string, is passed with --text.
+  excluded: YAML front matter, headings, fenced code blocks, table rows and lines that start with an HTML tag.
+  block: A list item is a line that starts with -, *, + or a number followed by . or ), plus the following lines that are indented further than its marker, up to a blank line or the next list item. A paragraph is a run of other non-blank lines, up to a blank line, a list item or an excluded line.
+  sentence: A sentence ends at a word that ends with ., ? or !, optionally followed by closing quotes, brackets or emphasis marks. The words e.g., i.e., etc., vs., cf., approx., no. and fig. do not end a sentence. The end of a block ends a sentence. In a commit message, the end of each line ends a sentence. A list item is not a sentence; S1 measures each sentence in it.
+  word: A word is a run of characters between spaces that contains a letter or a digit. A code span counts as one word. A link counts as the words of its text; an image counts as no word.
+  limits: A sentence in a numbered list item has at most 20 words. Every other sentence has at most 25 words. A paragraph has at most 6 sentences; a list item is not a paragraph.
+  scope: For staged changes the script reads the index, for a branch it reads HEAD and the commit messages, for fix mode it reads the working tree. It counts a sentence or a paragraph only when one of its lines is an added line.
 
 lists:
   person-verbs-with-component-object:
@@ -348,7 +353,7 @@ rules:
     name: sentence length
     check: measure
     surfaces: [prose, commit, people-text]
-    reject: a sentence with more than 25 words, or a numbered list item with more than 20 words, counted with the counting rules
+    reject: a sentence with more than 25 words, or a sentence in a numbered list item with more than 20 words, as scripts/measure.mjs reports it
     require: two or more sentences
 
   - id: S2
@@ -422,7 +427,7 @@ rules:
     name: paragraph length
     check: measure
     surfaces: [prose]
-    reject: a paragraph with more than 6 sentences, counted with the counting rules
+    reject: a paragraph with more than 6 sentences, as scripts/measure.mjs reports it
     require: one paragraph for each topic
 
   - id: N1
