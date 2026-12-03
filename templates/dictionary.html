@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dictionary</title>
+<style>
+:root {
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --ink: #1d1c1a;
+  --muted: #6b6862;
+  --line: #e7e4dd;
+  --accent: #2f5d8a;
+  --accent-soft: #e8eff6;
+  --reject: #a33a2b;
+  --reject-soft: #f8ebe8;
+  --code-bg: #f1efe9;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615;
+    --surface: #1e1e1c;
+    --ink: #ecebe7;
+    --muted: #a09d96;
+    --line: #34332f;
+    --accent: #8db6e0;
+    --accent-soft: #1f2c3a;
+    --reject: #e59482;
+    --reject-soft: #3a2420;
+    --code-bg: #2a2926;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); }
+main { max-width: 760px; margin: 0 auto; padding: 48px 24px 96px; }
+header { margin-bottom: 32px; }
+h1 { font: 600 2.25rem/1.2 var(--serif); margin: 0 0 4px; letter-spacing: -0.01em; }
+#summary { color: var(--muted); margin: 0 0 24px; font-size: 0.9rem; }
+#search { width: 100%; padding: 12px 16px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; outline: none; }
+#search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+#contexts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.filter { font: inherit; font-size: 0.85rem; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.filter[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+#lookup { margin: 0 0 24px; padding: 14px 18px; border-radius: 10px; background: var(--reject-soft); color: var(--ink); }
+.letter { font: 600 1.1rem var(--serif); color: var(--muted); margin: 40px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.entry { padding: 20px 0; }
+.entry + .entry { border-top: 1px solid var(--line); }
+.entry-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.term { font: 600 1.5rem/1.3 var(--serif); margin: 0; }
+.kind { font: italic 0.95rem var(--serif); color: var(--muted); }
+.context, .upstream { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.upstream { border-color: var(--accent); color: var(--accent); }
+.definition { margin: 8px 0 12px; max-width: 64ch; }
+.row { display: grid; grid-template-columns: 136px 1fr; gap: 12px; margin-top: 6px; font-size: 0.9rem; }
+.row-label { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 1px 8px; border-radius: 6px; background: var(--code-bg); }
+.chip.code { font-family: var(--mono); font-size: 0.85rem; }
+.chip.rejected { background: var(--reject-soft); color: var(--reject); text-decoration: line-through; text-decoration-thickness: 1px; }
+.chip-context { color: var(--muted); font-size: 0.8rem; }
+.empty { color: var(--muted); padding: 24px 0; }
+.section-title { font: 600 1.25rem var(--serif); margin: 56px 0 12px; }
+.pairs { display: grid; grid-template-columns: 180px 1fr; gap: 8px 16px; margin: 0; font-size: 0.95rem; }
+.pairs dt { font-weight: 600; }
+.pairs dd { margin: 0; color: var(--muted); }
+footer { margin-top: 64px; color: var(--muted); font-size: 0.8rem; }
+@media (max-width: 560px) {
+  main { padding: 32px 16px 64px; }
+  .row, .pairs { grid-template-columns: 1fr; gap: 2px; }
+  .pairs dd { margin-bottom: 8px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title"></h1>
+    <p id="summary"></p>
+    <input id="search" type="search" placeholder="Search terms, rejected words and identifiers" aria-label="Search the dictionary" autocomplete="off">
+    <nav id="contexts" aria-label="Contexts"></nav>
+  </header>
+  <div id="lookup" role="status" hidden></div>
+  <section id="terms"></section>
+  <section id="retired"></section>
+  <section id="allowed"></section>
+  <section id="abbreviations"></section>
+  <section id="context-list"></section>
+  <footer id="footer"></footer>
+</main>
+<script type="application/json" id="glossary-data">__GLOSSARY_JSON__</script>
+<script>
+const data = JSON.parse(document.getElementById('glossary-data').textContent);
+const glossary = data.glossary;
+const contexts = glossary.contexts ?? {};
+const terms = [...(glossary.terms ?? [])].sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' }));
+const state = { query: '', context: 'all' };
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function normalize(value) {
+  return String(value ?? '').toLowerCase().trim();
+}
+
+function searchableWords(entry) {
+  return [entry.term, entry.definition, entry.upstream, ...(entry.identifiers ?? []), ...(entry.rejected ?? []), ...Object.values(entry.translations ?? {})];
+}
+
+function matchesQuery(entry) {
+  return !state.query || searchableWords(entry).some((word) => normalize(word).includes(state.query));
+}
+
+function matchesContext(entry) {
+  const entryContexts = entry.contexts ?? [];
+  return state.context === 'all' || entryContexts.length === 0 || entryContexts.includes(state.context);
+}
+
+function chipRow(label, values, className) {
+  const row = el('div', 'row');
+  const list = el('span', 'chips');
+  values.forEach((value) => list.append(el('span', className, value)));
+  row.append(el('span', 'row-label', label), list);
+  return row;
+}
+
+function translationRow(translations) {
+  const row = el('div', 'row');
+  const list = el('span', 'chips');
+  Object.entries(translations).forEach(([context, word]) => {
+    const chip = el('span', 'chip');
+    chip.append(el('span', 'chip-context', context + ' '), document.createTextNode(word));
+    list.append(chip);
+  });
+  row.append(el('span', 'row-label', 'In other contexts'), list);
+  return row;
+}
+
+function appendDetails(article, entry) {
+  if (entry.identifiers?.length) article.append(chipRow('In code', entry.identifiers, 'chip code'));
+  if (entry.rejected?.length) article.append(chipRow('Do not use', entry.rejected, 'chip rejected'));
+  if (entry.translations && Object.keys(entry.translations).length) article.append(translationRow(entry.translations));
+}
+
+function termEntry(entry) {
+  const article = el('article', 'entry');
+  const head = el('div', 'entry-head');
+  head.append(el('h3', 'term', entry.term), el('span', 'kind', entry.kind));
+  (entry.contexts ?? []).forEach((context) => head.append(el('span', 'context', context)));
+  if (entry.upstream) head.append(el('span', 'upstream', entry.upstream));
+  article.append(head, el('p', 'definition', entry.definition));
+  appendDetails(article, entry);
+  return article;
+}
+
+function replacementsFor(word) {
+  const fromTerms = terms.filter((entry) => (entry.rejected ?? []).some((rejected) => normalize(rejected) === word)).map((entry) => entry.term);
+  const fromRetired = (glossary.retired ?? []).filter((item) => normalize(item.word) === word).map((item) => item.replacement);
+  return [...new Set([...fromTerms, ...fromRetired])];
+}
+
+function renderLookup() {
+  const box = document.getElementById('lookup');
+  const replacements = state.query ? replacementsFor(state.query) : [];
+  box.replaceChildren();
+  box.hidden = replacements.length === 0;
+  if (box.hidden) return;
+  box.append(el('strong', '', '“' + state.query + '”'), document.createTextNode(' is not a term. Use '), el('strong', '', replacements.join(' or ')), document.createTextNode('.'));
+}
+
+function renderTerms() {
+  const section = document.getElementById('terms');
+  const visible = terms.filter((entry) => matchesContext(entry) && matchesQuery(entry));
+  section.replaceChildren();
+  if (visible.length === 0) {
+    section.append(el('p', 'empty', 'No term matches the search.'));
+    return;
+  }
+  let letter = '';
+  visible.forEach((entry) => {
+    const first = entry.term.charAt(0).toUpperCase();
+    if (first !== letter) section.append(el('h2', 'letter', first));
+    letter = first;
+    section.append(termEntry(entry));
+  });
+}
+
+function pairSection(id, title, pairs) {
+  const section = document.getElementById(id);
+  section.replaceChildren();
+  if (pairs.length === 0) return;
+  const list = el('dl', 'pairs');
+  pairs.forEach(([key, value]) => list.append(el('dt', '', key), el('dd', '', value)));
+  section.append(el('h2', 'section-title', title), list);
+}
+
+function renderAppendix() {
+  pairSection('retired', 'Retired words', (glossary.retired ?? []).map((item) => [item.word, 'Use ' + item.replacement + '. Retired on ' + item.since + '.']));
+  pairSection('allowed', 'Allowed phrases', (glossary.allowed ?? []).map((item) => [item.phrase, item.reason]));
+  pairSection('abbreviations', 'Abbreviations', Object.entries(glossary.abbreviations ?? {}));
+  pairSection('context-list', 'Contexts', Object.entries(contexts).map(([name, value]) => [name, [value.description, value.paths.join(', ')].filter(Boolean).join('. ')]));
+}
+
+function selectContext(nav, button, name) {
+  state.context = name;
+  nav.querySelectorAll('button').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+  renderTerms();
+}
+
+function renderContextFilter() {
+  const nav = document.getElementById('contexts');
+  const names = Object.keys(contexts);
+  nav.hidden = names.length === 0;
+  ['all', ...names].forEach((name) => {
+    const button = el('button', 'filter', name === 'all' ? 'All contexts' : name);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(name === state.context));
+    button.addEventListener('click', () => selectContext(nav, button, name));
+    nav.append(button);
+  });
+}
+
+function renderHeader() {
+  document.title = data.title + ' dictionary';
+  document.getElementById('title').textContent = data.title;
+  const contextCount = Object.keys(contexts).length;
+  document.getElementById('summary').textContent = terms.length + ' terms · ' + contextCount + ' contexts · generated ' + data.generated;
+  document.getElementById('footer').textContent = 'Generated by mouth-soap-watch-your-language from .mouth-soap/glossary.yaml. Change a term in that file, not on this page.';
+}
+
+document.getElementById('search').addEventListener('input', (event) => {
+  state.query = normalize(event.target.value);
+  renderLookup();
+  renderTerms();
+});
+
+renderHeader();
+renderContextFilter();
+renderTerms();
+renderAppendix();
+</script>
+</body>
+</html>

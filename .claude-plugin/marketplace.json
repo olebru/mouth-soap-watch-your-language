@@ -1,0 +1,12 @@
+{
+  "name": "olebru-plugins",
+  "owner": { "name": "Ole Idar Bruvik" },
+  "description": "Claude Code plugins by Ole Idar Bruvik.",
+  "plugins": [
+    {
+      "name": "mouth-soap-watch-your-language",
+      "source": "./",
+      "description": "A technical linguist agent that reviews code and text against a repository glossary and writing rules. Reports only."
+    }
+  ]
+}

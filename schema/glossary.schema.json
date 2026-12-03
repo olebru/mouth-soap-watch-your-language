@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/olebru/mouth-soap-watch-your-language/schema/glossary.schema.json",
+  "title": "mouth-soap glossary",
+  "type": "object",
+  "required": ["version", "terms"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "contexts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["paths"],
+        "additionalProperties": false,
+        "properties": {
+          "description": { "type": "string" },
+          "paths": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "audience": { "enum": ["code", "people"] },
+          "language": { "type": "string", "default": "en" }
+        }
+      }
+    },
+    "terms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["term", "kind", "definition"],
+        "additionalProperties": false,
+        "properties": {
+          "term": { "type": "string" },
+          "kind": { "enum": ["noun", "verb", "adjective", "state"] },
+          "contexts": { "type": "array", "items": { "type": "string" } },
+          "definition": { "type": "string" },
+          "identifiers": { "type": "array", "items": { "type": "string" } },
+          "rejected": { "type": "array", "items": { "type": "string" } },
+          "translations": { "type": "object", "additionalProperties": { "type": "string" } },
+          "upstream": { "type": "string" },
+          "approved": { "type": "string", "format": "date" }
+        }
+      }
+    },
+    "retired": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["word", "replacement", "since"],
+        "additionalProperties": false,
+        "properties": {
+          "word": { "type": "string" },
+          "replacement": { "type": "string" },
+          "since": { "type": "string", "format": "date" },
+          "contexts": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "allowed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["phrase", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "phrase": { "type": "string" },
+          "reason": { "type": "string" },
+          "contexts": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "abbreviations": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "verbs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "component": { "type": "array", "items": { "type": "string" } },
+        "rejected": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    }
+  }
+}

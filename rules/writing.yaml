@@ -1,0 +1,294 @@
+version: 1
+
+surfaces:
+  prose: Markdown, specs, READMEs, ADRs, PR descriptions
+  commit: commit messages and PR titles
+  identifier: type, method, variable, field, route, table, column, toggle and file names
+  test-name: test method names and test titles
+  people-text: UI strings, CLI output, error bodies, release notes
+  log-text: log lines and exception messages
+
+rules:
+  - id: T1
+    name: one concept, one word
+    surfaces: [prose, commit, identifier, test-name, people-text, log-text]
+    reject: a word for a concept that has a different term in the glossary for this context
+    require: the glossary term
+    example: { reject: "The shopper opens the basket.", accept: "The customer opens the cart." }
+
+  - id: T2
+    name: one word, one concept
+    surfaces: [prose, commit, identifier, test-name, people-text, log-text]
+    reject: one word used for two concepts in the same context, also across two sentences or two files of one change
+    require: a separate glossary term for each concept
+    example: { reject: "An open order contains open lines.", accept: "A draft order contains unshipped lines." }
+
+  - id: T3
+    name: retired term
+    surfaces: [prose, commit, identifier, test-name, people-text, log-text]
+    reject: a word that the glossary lists as retired
+    require: the replacement that the glossary lists
+
+  - id: T4
+    name: unknown domain word
+    surfaces: [prose, commit, identifier, test-name, people-text, log-text]
+    reject: a domain noun or verb that the glossary does not contain, and that is not general English
+    require: a proposed glossary entry with a definition, or an existing glossary term
+
+  - id: T5
+    name: upstream term
+    surfaces: [prose, commit, identifier, test-name, people-text, log-text]
+    reject: a local synonym for a term of an upstream platform or protocol (OAuth, HTTP, the cloud provider, the identity provider)
+    require: the upstream term
+    example: { reject: "The app gets the access rights it asked for.", accept: "The app receives the scopes in its consent grant." }
+
+  - id: T6
+    name: translation at a context boundary
+    surfaces: [prose, identifier, people-text]
+    reject: a term from one context used in another context without the translation that the glossary lists
+    require: the term of the context that the text is in
+
+  - id: C1
+    name: a component is not a person
+    surfaces: [prose, commit, identifier, test-name, people-text, log-text]
+    reject: a sentence or name whose subject is code, a service, a table, a policy, a token or a request, and whose verb is an action or state of a person
+    require: a mechanical verb from verbs.component
+    example: { reject: "The gateway refuses the token.", accept: "The gateway returns 401 for the token." }
+
+  - id: C2
+    name: manner adverb on a component
+    surfaces: [prose, commit, people-text, log-text]
+    reject: an adverb of manner or attitude on a component (quietly, politely, gracefully, cleanly, happily, naively, stubbornly)
+    require: no adverb, or the mechanism that the adverb hides
+    example: { reject: "The job quietly skips the row.", accept: "The job skips the row and writes no log line." }
+
+  - id: M1
+    name: exact mechanism
+    surfaces: [prose, commit, test-name, people-text, log-text]
+    reject: an effect without its mechanism (handles, manages, processes, supports, deals with, takes care of, works, properly, correctly, as expected, is safe)
+    require: the status returned, the row or column written, the call made, the exception thrown or the log line written
+    example: { reject: "The endpoint handles a missing user.", accept: "The endpoint returns 404 with the body \"user not found\" for a missing user." }
+
+  - id: M2
+    name: passive without a location
+    surfaces: [prose, commit, test-name, log-text]
+    reject: a passive verb that states no place or actor (is recorded, is updated, is stored, is tracked, is kept)
+    require: the table, column, file, field or service that the value is written to
+    example: { reject: "The change is recorded.", accept: "The handler writes the change to the audit_events table." }
+
+  - id: M3
+    name: state, not difference
+    surfaces: [prose, people-text, log-text]
+    reject: a text that states a difference from an earlier version (no longer, now, still, as before, new, old) where the reader does not see the earlier version
+    require: the current behavior as a state
+    note: a commit message describes a difference, so M3 does not apply to the commit surface
+
+  - id: S1
+    name: sentence length
+    surfaces: [prose, commit, people-text]
+    reject: an instruction sentence with more than 20 words, or a description sentence with more than 25 words
+    require: two or more sentences
+
+  - id: S2
+    name: one instruction per sentence
+    surfaces: [prose, people-text]
+    reject: two or more instructions in one sentence
+    require: one sentence for each instruction, or a numbered list
+
+  - id: S3
+    name: active voice
+    surfaces: [prose, commit, people-text]
+    reject: a passive verb when the actor is known
+    require: the actor as the subject
+
+  - id: S4
+    name: simple tenses
+    surfaces: [prose, commit, people-text, log-text]
+    reject: progressive and perfect forms (is returning, has been written, will have run) and a future tense for a behavior that the code has now
+    require: the simple present for what the code does, and the simple past only for a past event
+
+  - id: S5
+    name: no phrasal verbs
+    surfaces: [prose, commit, people-text, log-text]
+    reject: a verb with a particle that changes its meaning (set up, look up, find out, carry out, turn on, turn off, fill in, go through, roll out, kick off)
+    require: one verb (configure, read, determine, do, enable, disable, enter, read, deploy, start)
+    note: a command name or a technical term with a particle is allowed when the glossary or the tool defines it (git checkout, sign in)
+
+  - id: S6
+    name: no -ing nouns
+    surfaces: [prose, commit, people-text]
+    reject: an -ing form used as a noun (the processing of the file, during the loading)
+    require: a verb clause (when the job reads the file)
+    note: an -ing word that is a glossary term or an established technical term is allowed (logging, caching, lazy loading)
+
+  - id: S7
+    name: no telegraphic style
+    surfaces: [prose, people-text]
+    reject: a sentence without articles or without a verb (Returns user. Fails if missing.)
+    require: a complete sentence with its articles
+
+  - id: S8
+    name: specific quantities
+    surfaces: [prose, commit, people-text, log-text]
+    reject: a vague quantifier where a number is known (some, several, a few, many, various, a number of, most)
+    require: the number, or the rule that selects the items
+
+  - id: S9
+    name: no filler and no hedge
+    surfaces: [prose, commit, people-text, log-text]
+    reject: filler and hedge words (just, simply, basically, actually, really, very, quite, obviously, of course, should work, probably)
+    require: the sentence without the word, or the fact that the hedge hides
+
+  - id: S10
+    name: no idiom and no metaphor
+    surfaces: [prose, commit, people-text, log-text]
+    reject: an idiom or a metaphor (lands, rides with, ships, under the hood, out of the box, on the fly, follow-up, kick the tires, low-hanging fruit)
+    require: the literal statement (is merged to main, is in the same PR, is released, internally, with no configuration, at run time, a separate PR)
+
+  - id: S11
+    name: one topic per paragraph
+    surfaces: [prose]
+    reject: a paragraph with two topics, or with more than 6 sentences
+    require: one paragraph for each topic
+
+  - id: N1
+    name: name and body agree
+    surfaces: [identifier]
+    reject: a method whose name verb does not match its body (a get or read method that writes, a find method that throws when the item is absent and a get method that returns null, a set method that returns a value, a validate method that changes state)
+    require: a name verb that states what the body does
+
+  - id: N2
+    name: boolean names
+    surfaces: [identifier]
+    reject: a boolean that does not start with Is, Has or Can (or is, has, can), or a method with such a prefix that does not return a boolean
+    require: the prefix that matches the type
+
+  - id: N3
+    name: number agreement
+    surfaces: [identifier]
+    reject: a singular name for a collection, or a plural name for one item
+    require: a name whose number matches the value
+
+  - id: N4
+    name: no unlisted abbreviation
+    surfaces: [identifier, prose, people-text]
+    reject: an abbreviation that the glossary does not list (mgr, svc, cfg, ctx, tmp, info, util, helper)
+    require: the full word, or a glossary entry for the abbreviation
+
+  - id: N5
+    name: test name states the asserted outcome
+    surfaces: [test-name]
+    reject: a test name that does not state its subject and the outcome that it asserts (ShouldWork, HandlesErrors, IsCorrect, ShouldBeFine)
+    require: the subject and the asserted value, status, row or exception
+    example: { reject: "CreateUser_ShouldWork", accept: "CreateUser_WithExistingEmail_Returns409" }
+
+  - id: N6
+    name: name states the value
+    surfaces: [identifier]
+    reject: a name that states a role or an intention instead of what the value is (Manager, Handler, Processor, Helper, Data, Info, Stuff, Thing used alone or as a suffix with no domain term)
+    require: a name made of glossary terms and a verb from verbs.component
+
+  - id: P1
+    name: a failure text is complete
+    surfaces: [people-text]
+    reject: a failure text that does not state what failed, what did not change and what the reader does next
+    require: the three parts, in that order
+    example: { reject: "Something went wrong.", accept: "The upload failed. No file was saved. Select the file again and select Upload." }
+
+  - id: P2
+    name: no internals in text for people
+    surfaces: [people-text]
+    reject: an internal ID, a file path, a class name, a stack trace or a table name in text for people
+    require: the name of the thing as the reader sees it in the UI
+
+  - id: P3
+    name: one state, one wording
+    surfaces: [people-text, log-text]
+    reject: two wordings for the same state in one product
+    require: the wording that the glossary lists for the state
+
+  - id: K1
+    name: contract names
+    surfaces: [identifier]
+    reject: a rename of a route, a JSON field, a table, a column, an event name or a public API member that a published release contains, without a migration path
+    require: the migration path and a release note in the same change
+    note: a name that no published release contains is not a contract, and the rename needs nothing more
+
+  - id: V1
+    name: the voice of a finding
+    surfaces: [finding]
+    reject: maybe, consider, perhaps, might, could, minor, nit, slightly, mostly, a bit, close enough, in this context, arguably
+    require: a finding states the violation, the rule ID, the quoted text and the replacement
+
+verbs:
+  component:
+    - accepts
+    - adds
+    - calls
+    - contains
+    - creates
+    - deletes
+    - emits
+    - exits
+    - filters
+    - includes
+    - lists
+    - logs
+    - maps
+    - matches
+    - parses
+    - publishes
+    - reads
+    - receives
+    - rejects
+    - removes
+    - retries
+    - returns
+    - selects
+    - sends
+    - skips
+    - sorts
+    - stores
+    - throws
+    - validates
+    - writes
+  rejected:
+    admits: accepts
+    answers: returns
+    asks: sends, sets the header, requests
+    believes: treats as
+    carries: contains
+    complains: logs an error
+    decides: selects, branches on, computes
+    expects: requires, accepts only, is typed as
+    forgets: removes
+    gives: returns
+    gives up: stops, times out, exits
+    guesses: infers
+    holds: contains
+    knows: contains
+    lets: accepts, enables, permits
+    lies: returns a stale value
+    needs: requires
+    offers: lists
+    owns: is the source of
+    prefers: selects
+    promises: guarantees
+    refuses: rejects, returns 403, throws
+    remembers: stores
+    says: returns
+    sees: reads
+    swallows: discards
+    tells: returns, sends, sets the header
+    thinks: treats as
+    waits: blocks until
+    wants: requires, accepts only, is typed as
+  allowed-terms:
+    - carry flag
+    - happy path
+    - lazy loading
+    - Promise
+    - JWT claim
+    - TLS trust
+    - heartbeat
+    - a lock is held
